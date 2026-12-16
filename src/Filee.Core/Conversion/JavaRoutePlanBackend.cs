@@ -68,6 +68,10 @@ public sealed class JavaRoutePlanBackend : IRoutePlanBackend, IDisposable
             var dir = new DirectoryInfo(start);
             for (var depth = 0; depth < 8 && dir is not null; depth++, dir = dir.Parent)
             {
+                var packaged = Path.Combine(dir.FullName, "engines", "java", "converio-planner.jar");
+                if (File.Exists(packaged))
+                    return packaged;
+
                 var direct = Path.Combine(dir.FullName, "converio-planner.jar");
                 if (File.Exists(direct))
                     return direct;

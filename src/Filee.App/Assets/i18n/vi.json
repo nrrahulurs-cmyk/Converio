@@ -331,6 +331,8 @@
   "engine.reason.needs_package": "Cần {0}. Hãy cài trong Cài đặt → Bộ xử lý",
   "engine.reason.needs_perl": "Cần Perl, nhưng máy tính này không có",
   "engine.magick.description": "JPG, PNG, WEBP, AVIF, HEIC, TIFF, GIF, APNG, PSD, RAW máy ảnh và nhiều định dạng khác.\nChất lượng, kích thước và DPI theo cấu hình sẵn của bạn.",
+  "engine.converio-java.name": "Converio Java 21 Engine (ImageIO + Jackson)",
+  "engine.converio-java.description": "PNG, JPG, BMP, GIF, TIFF and WEBP images via Java ImageIO + TwelveMonkeys, and JSON, YAML, XML and CSV via Jackson.",
   "engine.wic.description": "Ảnh JPEG XR (.jxr, .wdp, .hdp), chẳng hạn ảnh chụp màn hình HDR của Windows, sang PNG, JPG và các định dạng ảnh khác, bằng codec riêng của Windows.\nHDR được ánh xạ tông màu để vùng sáng giữ được chi tiết.",
   "engine.pdfium.description": "Kết xuất trang PDF sang PNG, JPG và TIFF (cả TIFF và GIF nhiều trang) theo độ phân giải của cấu hình sẵn.",
   "engine.pdfsharp.description": "Tạo PDF từ ảnh và ghép, tách hoặc cắt các khoảng trang khỏi PDF.\nCũng làm PDF nhỏ hơn bằng cách thu nhỏ ảnh bên trong.",

@@ -48,6 +48,16 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
+  <!-- Copy the shaded Java 21 hybrid JARs alongside the app when built via Maven so radial menu & CLI discover them automatically. -->
+  <ItemGroup Condition="Exists('..\..\java\converio-engine\target\converio-engine.jar')">
+    <None Include="..\..\java\converio-engine\target\converio-engine.jar" Link="engines\java\converio-engine.jar"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('..\..\java\converio-planner\target\converio-planner.jar')">
+    <None Include="..\..\java\converio-planner\target\converio-planner.jar" Link="engines\java\converio-planner.jar"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Filee" />
     <InternalsVisibleTo Include="Filee.Engines.Tests" />

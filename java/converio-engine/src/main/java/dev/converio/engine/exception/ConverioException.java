@@ -1,31 +1,42 @@
 package dev.converio.engine.exception;
 
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Base checked domain exception for all Converio Java engine failures.
- * Encapsulates a stable {@link ErrorCode} for structured JSON protocol reporting.
+ * Encapsulates a stable {@link ErrorCode} and optional structured details for JSON protocol reporting.
  */
 public class ConverioException extends Exception {
     private final ErrorCode errorCode;
+    private final Map<String, Object> details;
 
     public ConverioException(ErrorCode errorCode, String message) {
-        super(message);
-        this.errorCode = Objects.requireNonNull(errorCode, "errorCode");
+        this(errorCode, message, null, Map.of());
     }
 
     public ConverioException(ErrorCode errorCode, String message, Throwable cause) {
+        this(errorCode, message, cause, Map.of());
+    }
+
+    public ConverioException(ErrorCode errorCode, String message, Throwable cause, Map<String, Object> details) {
         super(message, cause);
         this.errorCode = Objects.requireNonNull(errorCode, "errorCode");
+        this.details = details == null ? Map.of() : Map.copyOf(details);
     }
 
     public ErrorCode getErrorCode() {
         return errorCode;
     }
 
+    public Map<String, Object> getDetails() {
+        return details;
+    }
+
     public static final class UnsupportedConversionException extends ConverioException {
         public UnsupportedConversionException(String from, String to) {
-            super(ErrorCode.UNSUPPORTED_CONVERSION, "Unsupported conversion: " + from + " -> " + to);
+            super(ErrorCode.UNSUPPORTED_CONVERSION, "Unsupported conversion: " + from + " -> " + to,
+                    null, Map.of("from", from, "to", to));
         }
     }
 
@@ -52,6 +63,12 @@ public class ConverioException extends Exception {
 
         public ConversionProcessingException(String message, Throwable cause) {
             super(ErrorCode.CONVERSION_FAILED, message, cause);
+        }
+    }
+
+    public static final class ConversionCancelledException extends ConverioException {
+        public ConversionCancelledException(String message) {
+            super(ErrorCode.CANCELLED, message);
         }
     }
 

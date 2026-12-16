@@ -331,6 +331,8 @@
   "engine.reason.needs_package": "Потрібен {0}. Встановіть його в «Налаштування → Рушії»",
   "engine.reason.needs_perl": "Потрібен Perl, якого немає на цьому комп’ютері",
   "engine.magick.description": "JPG, PNG, WEBP, AVIF, HEIC, TIFF, GIF, APNG, PSD, RAW з камер та інше.\nЯкість, розмір і DPI беруться з пресета.",
+  "engine.converio-java.name": "Converio Java 21 Engine (ImageIO + Jackson)",
+  "engine.converio-java.description": "PNG, JPG, BMP, GIF, TIFF and WEBP images via Java ImageIO + TwelveMonkeys, and JSON, YAML, XML and CSV via Jackson.",
   "engine.wic.description": "Зображення JPEG XR (.jxr, .wdp, .hdp), наприклад HDR-знімки екрана Windows, — у PNG, JPG та інші формати власним кодеком Windows.\nHDR приводиться до звичайного діапазону так, щоб світлі ділянки зберегли деталі.",
   "engine.pdfium.description": "Перетворює сторінки PDF на PNG, JPG і TIFF (також багатосторінковий TIFF і GIF) з роздільністю з пресета.",
   "engine.pdfsharp.description": "Створює PDF із зображень, об’єднує й розділяє PDF, вирізає з них діапазони сторінок.\nТакож зменшує PDF, стискаючи зображення в них.",

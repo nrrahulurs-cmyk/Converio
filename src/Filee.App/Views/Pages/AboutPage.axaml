@@ -88,12 +88,6 @@
               </Border>
             </StackPanel>
             <TextBlock Classes="muted" Text="{DynamicResource about.license}" TextWrapping="Wrap" />
-            <Button Classes="ghost" Padding="0" Click="OnOpenRepository" Margin="0,4,0,0">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Width="13" Height="13" Data="{StaticResource Icon.Link}" Foreground="{DynamicResource AccentBrush}" />
-                <TextBlock Text="{Binding RepositoryUrl}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" />
-              </StackPanel>
-            </Button>
             <!-- This version's "What's new" slides again -->
             <Button x:Name="WhatsNewLink" Classes="ghost" Padding="0" Command="{Binding ShowWhatsNewCommand}" IsVisible="{Binding HasWhatsNew}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -129,60 +123,6 @@
         </StackPanel>
       </Border>
     </Grid>
-    <!-- The sponsors right below Filee itself and the updates, while there are any -->
-    <Border Classes="card" IsVisible="{Binding #Supporters.IsVisible}">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="h2" Text="{DynamicResource sponsor.thanks}" />
-        <v:SupportersView x:Name="Supporters" ShowTitle="False" LogoHeight="40" />
-      </StackPanel>
-    </Border>
-    <Border Classes="card">
-      <!-- The text on the left, the four ways to help as small tiles on the right. -->
-      <Grid ColumnDefinitions="*,20,Auto">
-        <StackPanel Spacing="10" VerticalAlignment="Center">
-          <TextBlock Classes="h2" Text="{DynamicResource about.support_title}" />
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{DynamicResource about.support_text}" />
-        </StackPanel>
-        <UniformGrid Grid.Column="2" Columns="2" VerticalAlignment="Center">
-          <Button Classes="help-tile" Click="OnStar">
-            <Grid ColumnDefinitions="Auto,10,*">
-              <Border Classes="help-icon"><PathIcon Width="16" Height="16" Data="{StaticResource Icon.Star}" Foreground="#E8B923" /></Border>
-              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                <TextBlock Classes="help-title" Text="{DynamicResource about.tile_star}" />
-                <TextBlock Classes="help-hint" Text="{DynamicResource about.tile_star_hint}" />
-              </StackPanel>
-            </Grid>
-          </Button>
-          <Button Classes="help-tile" Click="OnReport">
-            <Grid ColumnDefinitions="Auto,10,*">
-              <Border Classes="help-icon"><PathIcon Width="16" Height="16" Data="{StaticResource Icon.Bug}" Foreground="#3FB68B" /></Border>
-              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                <TextBlock Classes="help-title" Text="{DynamicResource about.tile_report}" />
-                <TextBlock Classes="help-hint" Text="{DynamicResource about.tile_report_hint}" />
-              </StackPanel>
-            </Grid>
-          </Button>
-          <Button Classes="help-tile" Click="OnSuggest">
-            <Grid ColumnDefinitions="Auto,10,*">
-              <Border Classes="help-icon"><PathIcon Width="16" Height="16" Data="{StaticResource Icon.Lightbulb}" Foreground="{DynamicResource AccentBrush}" /></Border>
-              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                <TextBlock Classes="help-title" Text="{DynamicResource about.tile_suggest}" />
-                <TextBlock Classes="help-hint" Text="{DynamicResource about.tile_suggest_hint}" />
-              </StackPanel>
-            </Grid>
-          </Button>
-          <Button Classes="help-tile" Click="OnSponsor">
-            <Grid ColumnDefinitions="Auto,10,*">
-              <Border Classes="help-icon"><PathIcon Width="16" Height="16" Data="{StaticResource Icon.Heart}" Foreground="#D4537E" /></Border>
-              <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                <TextBlock Classes="help-title" Text="{DynamicResource about.sponsor}" />
-                <TextBlock Classes="help-hint" Text="{DynamicResource about.tile_sponsor_hint}" />
-              </StackPanel>
-            </Grid>
-          </Button>
-        </UniformGrid>
-      </Grid>
-    </Border>
     <Border Classes="card">
       <StackPanel Spacing="8">
         <TextBlock Classes="h2" Text="{DynamicResource about.notices}" />

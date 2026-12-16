@@ -331,6 +331,8 @@
   "engine.reason.needs_package": "{0}が必要です。「設定」→「変換エンジン」でインストールしてください",
   "engine.reason.needs_perl": "Perl が必要ですが、このコンピューターにはありません",
   "engine.magick.description": "JPG、PNG、WEBP、AVIF、HEIC、TIFF、GIF、APNG、PSD、カメラRAWなどに対応します。\n品質、サイズ、DPIはプリセットの設定に従います。",
+  "engine.converio-java.name": "Converio Java 21 Engine (ImageIO + Jackson)",
+  "engine.converio-java.description": "PNG, JPG, BMP, GIF, TIFF and WEBP images via Java ImageIO + TwelveMonkeys, and JSON, YAML, XML and CSV via Jackson.",
   "engine.wic.description": "Windows標準のコーデックを使い、WindowsのHDRスクリーンショットなどのJPEG XR画像（.jxr、.wdp、.hdp）をPNG、JPGなどに変換します。\nHDR画像はトーンマッピングされ、明るい部分のディテールが保たれます。",
   "engine.pdfium.description": "PDFの各ページを、プリセットで指定した解像度でPNG、JPG、TIFFに変換します（複数ページTIFF、GIFにも対応）。",
   "engine.pdfsharp.description": "画像からPDFを作成し、PDFの結合、分割、ページ範囲の切り出しを行います。\n画像を縮小してPDFのファイルサイズを小さくすることもできます。",

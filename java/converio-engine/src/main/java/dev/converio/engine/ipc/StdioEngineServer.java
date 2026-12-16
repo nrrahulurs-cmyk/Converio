@@ -13,6 +13,7 @@ import dev.converio.engine.model.ConversionModels.ConversionResult;
 import dev.converio.engine.model.FormatId;
 import dev.converio.engine.registry.ConverterRegistry;
 import dev.converio.engine.spi.FormatConverter;
+import dev.converio.engine.spi.ProgressListener;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -24,14 +25,18 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Versioned zero-network NDJSON (line-delimited JSON) stdin/stdout server for the Converio Java 21 engine.
  *
  * <p>Protocol {@value #PROTOCOL_VERSION}:
- * Every request JSON object must declare {@code "op"} and (when specified) {@code "protocolVersion": 1}.
- * Every response echoes {@code "protocolVersion": 1}, {@code "ok": boolean}, and either payload fields or
- * structured {@code "errorCode"} + {@code "error"} details.
+ * Every request JSON object declares {@code "op"} and (when specified) {@code "protocolVersion": 1}.
+ * Supports synchronous request-response and streaming progress frames ({@code "streamProgress": true})
+ * plus cooperative cancellation ({@code "op": "cancel", "requestId": "..."}).
  */
 public final class StdioEngineServer {
     public static final int PROTOCOL_VERSION = 1;
@@ -48,6 +53,9 @@ public final class StdioEngineServer {
     }
 
     public void serve(InputStream in, OutputStream out) throws IOException {
+        Object writeLock = new Object();
+        Map<String, Future<?>> inFlight = new ConcurrentHashMap<>();
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
              BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
             String line;
@@ -55,23 +63,105 @@ public final class StdioEngineServer {
                 if (line.isBlank()) {
                     continue;
                 }
-                ObjectNode response = handleLine(line);
-                writer.write(mapper.writeValueAsString(response));
-                writer.newLine();
-                writer.flush();
-                if (response.path("shutdown").asBoolean(false)) {
+                JsonNode parsed = tryParseObject(line);
+                if (parsed == null) {
+                    writeJsonLine(writer, writeLock, error(ErrorCode.PROTOCOL_ERROR, "Request must be a JSON object.", null, Map.of()));
+                    continue;
+                }
+
+                String requestId = textOrNull(parsed, "requestId");
+                String op = parsed.path("op").asText("");
+                boolean streamProgress = parsed.path("streamProgress").asBoolean(false);
+
+                if ("cancel".equals(op)) {
+                    String targetId = textOrNull(parsed, "requestId");
+                    boolean cancelled = false;
+                    if (targetId != null) {
+                        Future<?> f = inFlight.remove(targetId);
+                        if (f != null) {
+                            cancelled = f.cancel(true);
+                        }
+                    }
+                    ObjectNode ack = okBase(requestId);
+                    ack.put("type", "cancelAck");
+                    ack.put("cancelled", cancelled);
+                    writeJsonLine(writer, writeLock, ack);
+                    continue;
+                }
+
+                if ("convert".equals(op) && streamProgress) {
+                    final String rawLine = line;
+                    final String reqKey = requestId != null ? requestId : ("req-" + System.nanoTime());
+                    ProgressListener listener = (fraction, stage, message) -> {
+                        ObjectNode prog = mapper.createObjectNode();
+                        prog.put("protocolVersion", PROTOCOL_VERSION);
+                        prog.put("type", "progress");
+                        if (requestId != null) {
+                            prog.put("requestId", requestId);
+                        }
+                        prog.put("progress", Math.max(0.0, Math.min(1.0, fraction)));
+                        prog.put("stage", stage);
+                        if (message != null) {
+                            prog.put("message", message);
+                        }
+                        try {
+                            writeJsonLine(writer, writeLock, prog);
+                        } catch (IOException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
+                    };
+                    Future<?> future = executor.submit(() -> {
+                        try {
+                            ObjectNode response = handleLine(rawLine, listener);
+                            response.put("type", "result");
+                            writeJsonLine(writer, writeLock, response);
+                        } catch (IOException ignored) {
+                            // Output stream closed by parent process.
+                        } finally {
+                            inFlight.remove(reqKey);
+                        }
+                    });
+                    inFlight.put(reqKey, future);
+                    continue;
+                }
+
+                if ("shutdown".equals(op)) {
+                    for (Future<?> f : inFlight.values()) {
+                        try {
+                            f.get();
+                        } catch (Exception ignored) {
+                            // Task completed with error or cancellation.
+                        }
+                    }
+                    ObjectNode ok = okBase(requestId);
+                    ok.put("shutdown", true);
+                    writeJsonLine(writer, writeLock, ok);
                     break;
                 }
+
+                ObjectNode response = handleLine(line, ProgressListener.NOOP);
+                writeJsonLine(writer, writeLock, response);
             }
+        } finally {
+            for (Future<?> f : inFlight.values()) {
+                f.cancel(true);
+            }
+            executor.shutdownNow();
         }
     }
 
     public ObjectNode handleLine(String jsonLine) {
+        return handleLine(jsonLine, ProgressListener.NOOP);
+    }
+
+    public ObjectNode handleLine(String jsonLine, ProgressListener progressListener) {
+        String requestId = null;
         try {
             JsonNode req = mapper.readTree(jsonLine);
             if (req == null || !req.isObject()) {
                 throw new ProtocolException(ErrorCode.PROTOCOL_ERROR, "Request must be a JSON object.");
             }
+            requestId = textOrNull(req, "requestId");
             if (req.has("protocolVersion")) {
                 int version = req.path("protocolVersion").asInt(-1);
                 if (version != PROTOCOL_VERSION) {
@@ -83,27 +173,33 @@ public final class StdioEngineServer {
             }
             String op = req.path("op").asText("");
             return switch (op) {
-                case "ping" -> handlePing();
-                case "capabilities" -> handleCapabilities();
-                case "convert" -> handleConvert(req);
+                case "ping" -> handlePing(requestId);
+                case "capabilities" -> handleCapabilities(requestId);
+                case "convert" -> handleConvert(req, requestId, progressListener);
                 case "shutdown" -> {
-                    ObjectNode ok = okBase();
+                    ObjectNode ok = okBase(requestId);
                     ok.put("shutdown", true);
                     yield ok;
                 }
-                default -> error(ErrorCode.PROTOCOL_ERROR, "Unsupported operation: " + op);
+                default -> error(ErrorCode.PROTOCOL_ERROR, "Unsupported operation: " + op, requestId, Map.of("op", op));
             };
         } catch (ConverioException ex) {
-            return error(ex.getErrorCode(), ex.getMessage());
+            return error(ex.getErrorCode(), ex.getMessage(), requestId, ex.getDetails());
         } catch (IllegalArgumentException ex) {
-            return error(ErrorCode.INVALID_INPUT, ex.getMessage());
+            return error(ErrorCode.INVALID_INPUT, ex.getMessage(), requestId, Map.of());
         } catch (Exception ex) {
-            return error(ErrorCode.PROTOCOL_ERROR, ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage());
+            return error(ErrorCode.PROTOCOL_ERROR,
+                    ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage(),
+                    requestId, Map.of());
         }
     }
 
     public ObjectNode handleCapabilities() {
-        ObjectNode ok = okBase();
+        return handleCapabilities(null);
+    }
+
+    private ObjectNode handleCapabilities(String requestId) {
+        ObjectNode ok = okBase(requestId);
         ArrayNode converters = mapper.createArrayNode();
         for (FormatConverter<?> converter : registry.converters()) {
             ObjectNode cNode = mapper.createObjectNode();
@@ -124,8 +220,8 @@ public final class StdioEngineServer {
         return ok;
     }
 
-    private ObjectNode handlePing() {
-        ObjectNode ok = okBase();
+    private ObjectNode handlePing(String requestId) {
+        ObjectNode ok = okBase(requestId);
         ok.put("engine", ENGINE_NAME);
         ok.put("version", ENGINE_VERSION);
         ok.put("javaVersion", System.getProperty("java.version", "unknown"));
@@ -137,7 +233,7 @@ public final class StdioEngineServer {
         return ok;
     }
 
-    private ObjectNode handleConvert(JsonNode req) throws ConverioException {
+    private ObjectNode handleConvert(JsonNode req, String requestId, ProgressListener progressListener) throws ConverioException {
         String inputPath = requireText(req, "inputPath");
         String outputPath = requireText(req, "outputPath");
         FormatId from = FormatId.of(requireText(req, "from"));
@@ -148,8 +244,8 @@ public final class StdioEngineServer {
             rawOptions = mapper.convertValue(req.get("options"), MAP_TYPE);
         }
 
-        ConversionResult result = registry.dispatch(Path.of(inputPath), Path.of(outputPath), from, to, rawOptions);
-        ObjectNode ok = okBase();
+        ConversionResult result = registry.dispatch(Path.of(inputPath), Path.of(outputPath), from, to, rawOptions, progressListener);
+        ObjectNode ok = okBase(requestId);
         ok.put("converterId", result.converterId());
         ok.put("from", result.from());
         ok.put("to", result.to());
@@ -161,6 +257,29 @@ public final class StdioEngineServer {
         return ok;
     }
 
+    private JsonNode tryParseObject(String line) {
+        try {
+            JsonNode node = mapper.readTree(line);
+            return (node != null && node.isObject()) ? node : null;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private void writeJsonLine(BufferedWriter writer, Object lock, ObjectNode node) throws IOException {
+        String serialized = mapper.writeValueAsString(node);
+        synchronized (lock) {
+            writer.write(serialized);
+            writer.newLine();
+            writer.flush();
+        }
+    }
+
+    private static String textOrNull(JsonNode req, String field) {
+        JsonNode node = req.get(field);
+        return (node != null && node.isTextual() && !node.asText().isBlank()) ? node.asText() : null;
+    }
+
     private static String requireText(JsonNode req, String field) throws ProtocolException {
         JsonNode node = req.get(field);
         if (node == null || !node.isTextual() || node.asText().isBlank()) {
@@ -169,19 +288,28 @@ public final class StdioEngineServer {
         return node.asText();
     }
 
-    private ObjectNode okBase() {
+    private ObjectNode okBase(String requestId) {
         ObjectNode node = mapper.createObjectNode();
         node.put("protocolVersion", PROTOCOL_VERSION);
         node.put("ok", true);
+        if (requestId != null) {
+            node.put("requestId", requestId);
+        }
         return node;
     }
 
-    private ObjectNode error(ErrorCode code, String message) {
+    private ObjectNode error(ErrorCode code, String message, String requestId, Map<String, Object> details) {
         ObjectNode node = mapper.createObjectNode();
         node.put("protocolVersion", PROTOCOL_VERSION);
         node.put("ok", false);
+        if (requestId != null) {
+            node.put("requestId", requestId);
+        }
         node.put("errorCode", code.name());
         node.put("error", message == null ? code.name() : message);
+        if (details != null && !details.isEmpty()) {
+            node.set("details", mapper.valueToTree(details));
+        }
         return node;
     }
 }

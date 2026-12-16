@@ -1,6 +1,7 @@
 package dev.converio.engine.core;
 
 import dev.converio.engine.exception.ConverioException;
+import dev.converio.engine.exception.ConverioException.ConversionCancelledException;
 import dev.converio.engine.exception.ConverioException.ConversionIoException;
 import dev.converio.engine.exception.ConverioException.InvalidInputException;
 import dev.converio.engine.exception.ConverioException.UnsupportedConversionException;
@@ -8,6 +9,7 @@ import dev.converio.engine.model.ConversionModels.ConversionOptions;
 import dev.converio.engine.model.ConversionModels.ConversionRequest;
 import dev.converio.engine.model.ConversionModels.ConversionResult;
 import dev.converio.engine.spi.FormatConverter;
+import dev.converio.engine.spi.ProgressListener;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,6 +37,10 @@ public abstract class AbstractFormatConverter<O extends ConversionOptions> imple
             throw new UnsupportedConversionException(request.from().value(), request.to().value());
         }
 
+        ProgressListener progress = request.progressListener();
+        checkCancelled();
+        progress.onProgress(0.05, "validating", "Validating input file");
+
         Path input = request.inputPath().toAbsolutePath().normalize();
         Path output = request.outputPath().toAbsolutePath().normalize();
         validateInputFile(input);
@@ -48,19 +54,23 @@ public abstract class AbstractFormatConverter<O extends ConversionOptions> imple
             }
             staged = Files.createTempFile(parent != null ? parent : Path.of("."), ".converio-stage-", "." + request.to().value());
 
+            checkCancelled();
             Map<String, Object> metadata = doConvert(input, staged, request);
+            checkCancelled();
 
             if (!Files.exists(staged) || Files.size(staged) == 0) {
                 throw new ConverioException.ConversionProcessingException(
                         "Converter '" + id() + "' produced an empty output file for " + request.from() + " -> " + request.to());
             }
 
+            progress.onProgress(0.92, "finalizing", "Committing converted output");
             moveAtomically(staged, output);
             staged = null;
 
             long bytes = Files.size(output);
             String sha256 = computeSha256(output);
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            progress.onProgress(1.0, "done", "Conversion complete");
 
             return new ConversionResult(
                     id(),
@@ -84,6 +94,15 @@ public abstract class AbstractFormatConverter<O extends ConversionOptions> imple
                     // Best-effort cleanup of failed staging file.
                 }
             }
+        }
+    }
+
+    /**
+     * Checks thread interruption state and throws a structured {@link ConversionCancelledException} if cancelled.
+     */
+    protected static void checkCancelled() throws ConversionCancelledException {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new ConversionCancelledException("Conversion was cancelled.");
         }
     }
 

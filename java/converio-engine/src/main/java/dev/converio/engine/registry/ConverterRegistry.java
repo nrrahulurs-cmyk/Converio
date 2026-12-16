@@ -10,6 +10,7 @@ import dev.converio.engine.model.ConversionModels.ConversionRequest;
 import dev.converio.engine.model.ConversionModels.ConversionResult;
 import dev.converio.engine.model.FormatId;
 import dev.converio.engine.spi.FormatConverter;
+import dev.converio.engine.spi.ProgressListener;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -66,9 +67,20 @@ public final class ConverterRegistry {
             FormatId to,
             Map<String, Object> rawOptions
     ) throws ConverioException {
+        return dispatch(inputPath, outputPath, from, to, rawOptions, ProgressListener.NOOP);
+    }
+
+    public ConversionResult dispatch(
+            Path inputPath,
+            Path outputPath,
+            FormatId from,
+            FormatId to,
+            Map<String, Object> rawOptions,
+            ProgressListener progressListener
+    ) throws ConverioException {
         FormatConverter<?> converter = resolve(from, to)
                 .orElseThrow(() -> new UnsupportedConversionException(from.value(), to.value()));
-        return invokeTyped(converter, inputPath, outputPath, from, to, rawOptions);
+        return invokeTyped(converter, inputPath, outputPath, from, to, rawOptions, progressListener);
     }
 
     private static <O extends ConversionOptions> ConversionResult invokeTyped(
@@ -77,9 +89,10 @@ public final class ConverterRegistry {
             Path outputPath,
             FormatId from,
             FormatId to,
-            Map<String, Object> rawOptions
+            Map<String, Object> rawOptions,
+            ProgressListener progressListener
     ) throws ConverioException {
         O options = converter.parseOptions(rawOptions);
-        return converter.convert(new ConversionRequest<>(inputPath, outputPath, from, to, options));
+        return converter.convert(new ConversionRequest<>(inputPath, outputPath, from, to, options, progressListener));
     }
 }

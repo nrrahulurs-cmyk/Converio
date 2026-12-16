@@ -96,13 +96,18 @@ public final class StructuredDataConverter extends AbstractFormatConverter<DataO
             throw new UnsupportedConversionException(request.from().value(), request.to().value());
         }
 
+        checkCancelled();
+        request.progressListener().onProgress(0.25, "reading", "Parsing " + request.from() + " input");
         JsonNode tree;
         try (InputStream in = new BufferedInputStream(Files.newInputStream(input))) {
             tree = reader.read(in, request.options());
         }
+        checkCancelled();
+        request.progressListener().onProgress(0.70, "writing", "Encoding " + request.to() + " output");
         try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(stagedOutput))) {
             writer.write(tree, out, request.options());
         }
+        checkCancelled();
 
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("nodeType", tree.getNodeType().name());

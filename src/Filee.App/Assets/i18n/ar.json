@@ -331,6 +331,8 @@
   "engine.reason.needs_package": "يتطلب {0}. ثبّته من الإعدادات ← المحركات",
   "engine.reason.needs_perl": "يحتاج إلى Perl، وهو غير موجود على هذا الكمبيوتر",
   "engine.magick.description": "JPG وPNG وWEBP وAVIF وHEIC وTIFF وGIF وAPNG وPSD وصور RAW من الكاميرات وغيرها.\nتُطبّق الجودة والحجم ودقة DPI المحددة في الإعداد المسبق.",
+  "engine.converio-java.name": "Converio Java 21 Engine (ImageIO + Jackson)",
+  "engine.converio-java.description": "PNG, JPG, BMP, GIF, TIFF and WEBP images via Java ImageIO + TwelveMonkeys, and JSON, YAML, XML and CSV via Jackson.",
   "engine.wic.description": "تحويل صور JPEG XR ‏(‎.jxr و‎.wdp و‎.hdp)، مثل لقطات شاشة HDR في Windows، إلى PNG وJPG وغيرها باستخدام برنامج الترميز الخاص بـ Windows.\nتُضبط درجات HDR للحفاظ على تفاصيل المناطق الساطعة.",
   "engine.pdfium.description": "تحويل صفحات PDF إلى PNG وJPG وTIFF (بما في ذلك TIFF متعدد الصفحات وGIF) بالدقة المحددة في الإعداد المسبق.",
   "engine.pdfsharp.description": "إنشاء ملفات PDF من الصور ودمج ملفات PDF أو تقسيمها أو استخراج نطاقات صفحات منها.\nويقلّل حجم PDF بتصغير الصور داخله.",

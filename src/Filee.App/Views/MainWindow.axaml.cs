@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Filee.App.Services;
 using Filee.App.ViewModels;
@@ -36,17 +35,8 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void OnOpenGitHub(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm)
-            await Launcher.LaunchUriAsync(new Uri(vm.RepositoryUrl));
-    }
-
-    private async void OnSponsor(object? sender, RoutedEventArgs e) =>
-        await SponsorWindow.Create(AppHost.Get<ILocalizer>()).ShowDialog(this);
-
     /// <summary>
-    /// Closing the window keeps Filee running in the tray, quits, or asks which (<see cref="AppSettings.CloseAction"/>).
+    /// Closing the window keeps Converio running in the tray, quits, or asks which (<see cref="AppSettings.CloseAction"/>).
     /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {

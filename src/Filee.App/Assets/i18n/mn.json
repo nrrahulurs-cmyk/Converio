@@ -331,6 +331,8 @@
   "engine.reason.needs_package": "{0} шаардлагатай. Тохиргоо → Хөдөлгүүрүүд хэсгээс суулгана уу",
   "engine.reason.needs_perl": "Энэ компьютерт байхгүй байгаа Perl шаардлагатай",
   "engine.magick.description": "JPG, PNG, WEBP, AVIF, HEIC, TIFF, GIF, APNG, PSD, камерын RAW болон бусад.\nЧанар, хэмжээ болон DPI нь таны урьдчилсан тохиргоог дагана.",
+  "engine.converio-java.name": "Converio Java 21 Engine (ImageIO + Jackson)",
+  "engine.converio-java.description": "PNG, JPG, BMP, GIF, TIFF and WEBP images via Java ImageIO + TwelveMonkeys, and JSON, YAML, XML and CSV via Jackson.",
   "engine.wic.description": "Windows-ийн HDR дэлгэцийн зураг зэрэг JPEG XR зургуудыг (.jxr, .wdp, .hdp) Windows-ийн өөрийн кодекоор PNG, JPG болон бусад зураг руу хөрвүүлнэ.\nХурц гэрэлтэй хэсгийн нарийн ширийнийг хадгалахын тулд HDR-ийг өнгөний зураглалд (tone-map) оруулна.",
   "engine.pdfium.description": "PDF хуудсуудыг урьдчилсан тохиргооны нягтаршлаар PNG, JPG болон TIFF (мөн олон хуудастай TIFF болон GIF) болгон буулгана.",
   "engine.pdfsharp.description": "Зургуудаас PDF үүсгэж, PDF-үүдийг нэгтгэх, хуваах эсвэл хуудасны мужийг тасалж авна.\nМөн доторх зургуудыг нь жижигрүүлж PDF-ийн хэмжээг багасгана.",

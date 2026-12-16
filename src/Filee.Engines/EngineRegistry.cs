@@ -47,11 +47,14 @@ public static class EngineRegistry
     public static IReadOnlyList<IConverter> CreateAll(EngineEnvironment env, ILoggerFactory? loggers = null) =>
         [.. Every(env, loggers).Where(c => !AiPolicy.DisablesAi || !AiPolicy.ConverterIds.Contains(c.Id))];
 
-    private static IConverter[] Every(EngineEnvironment env, ILoggerFactory? loggers) =>
-    [
-        new MagickImageConverter(loggers?.CreateLogger<MagickImageConverter>()),
-        new JavaEngineConverter(loggers?.CreateLogger<JavaEngineConverter>()),
-        new FolderIsoConverter(),
+    private static IConverter[] Every(EngineEnvironment env, ILoggerFactory? loggers)
+    {
+        var magick = new MagickImageConverter(loggers?.CreateLogger<MagickImageConverter>());
+        return
+        [
+            new JavaEngineConverter(loggers?.CreateLogger<JavaEngineConverter>(), imageFallback: magick),
+            magick,
+            new FolderIsoConverter(),
         new PdfSharpConverter(),
         new PdfiumConverter(),
         new RhwpConverter(),
@@ -100,7 +103,8 @@ public static class EngineRegistry
         new CalibreConverter(),
         new WeasyPrintConverter(),
         new LibreOfficeConverter(env, loggers?.CreateLogger<LibreOfficeConverter>()),
-    ];
+        ];
+    }
 
     /// <summary>Finds the PDF merger among the converters.</summary>
     public static IPdfMerger? FindPdfMerger(IEnumerable<IConverter> converters) =>

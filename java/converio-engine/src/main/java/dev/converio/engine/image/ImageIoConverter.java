@@ -17,6 +17,7 @@ import javax.imageio.stream.ImageOutputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -98,7 +99,13 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
         int maxHeight = intOpt(rawOptions, "maxHeight", 0);
         boolean grayscale = boolOpt(rawOptions, "grayscale", false);
         int bgRgb = intOpt(rawOptions, "backgroundRgb", ImageOptions.DEFAULT_WHITE_RGB);
-        return new ImageOptions(quality, maxWidth, maxHeight, grayscale, bgRgb);
+        int rotationDegrees = intOpt(rawOptions, "rotationDegrees", 0);
+        boolean flipHorizontal = boolOpt(rawOptions, "flipHorizontal", false);
+        boolean flipVertical = boolOpt(rawOptions, "flipVertical", false);
+        int resizePercent = intOpt(rawOptions, "resizePercent", 0);
+        int longEdge = intOpt(rawOptions, "longEdge", 0);
+        return new ImageOptions(quality, maxWidth, maxHeight, grayscale, bgRgb,
+                rotationDegrees, flipHorizontal, flipVertical, resizePercent, longEdge);
     }
 
     @Override
@@ -109,14 +116,22 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
     @Override
     protected Map<String, Object> doConvert(Path input, Path stagedOutput, ConversionRequest<ImageOptions> request)
             throws ConverioException, IOException {
+        checkCancelled();
+        request.progressListener().onProgress(0.20, "decoding", "Decoding " + request.from() + " image");
         BufferedImage source = ImageIO.read(input.toFile());
         if (source == null) {
             throw new InvalidInputException("ImageIO could not decode input image (" + request.from() + "): " + input.getFileName());
         }
 
+        checkCancelled();
+        request.progressListener().onProgress(0.55, "transforming", "Applying image transformations");
         ImageOptions opts = request.options();
         BufferedImage processed = applyTransformations(source, opts, request.to());
+
+        checkCancelled();
+        request.progressListener().onProgress(0.80, "encoding", "Encoding " + request.to() + " image");
         writeImage(processed, request.to(), stagedOutput, opts);
+        checkCancelled();
 
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("sourceWidth", source.getWidth());
@@ -128,9 +143,22 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
     }
 
     private static BufferedImage applyTransformations(BufferedImage source, ImageOptions opts, FormatId target) {
-        int targetW = source.getWidth();
-        int targetH = source.getHeight();
-        if (opts.maxWidth() > 0 || opts.maxHeight() > 0) {
+        BufferedImage oriented = applyOrientation(source, opts.rotationDegrees(), opts.flipHorizontal(), opts.flipVertical());
+
+        int targetW = oriented.getWidth();
+        int targetH = oriented.getHeight();
+        if (opts.resizePercent() > 0 && opts.resizePercent() != 100) {
+            double scale = opts.resizePercent() / 100.0;
+            targetW = Math.max(1, (int) Math.round(targetW * scale));
+            targetH = Math.max(1, (int) Math.round(targetH * scale));
+        } else if (opts.longEdge() > 0) {
+            int currentLong = Math.max(targetW, targetH);
+            if (currentLong > opts.longEdge()) {
+                double scale = (double) opts.longEdge() / currentLong;
+                targetW = Math.max(1, (int) Math.round(targetW * scale));
+                targetH = Math.max(1, (int) Math.round(targetH * scale));
+            }
+        } else if (opts.maxWidth() > 0 || opts.maxHeight() > 0) {
             double scaleW = opts.maxWidth() > 0 ? (double) opts.maxWidth() / targetW : Double.POSITIVE_INFINITY;
             double scaleH = opts.maxHeight() > 0 ? (double) opts.maxHeight() / targetH : Double.POSITIVE_INFINITY;
             double scale = Math.min(1.0, Math.min(scaleW, scaleH));
@@ -141,7 +169,7 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
         }
 
         boolean needsOpaque = OPAQUE_TARGETS.contains(target);
-        boolean hasAlpha = source.getColorModel().hasAlpha();
+        boolean hasAlpha = oriented.getColorModel().hasAlpha();
         int destType;
         if (opts.grayscale()) {
             destType = BufferedImage.TYPE_BYTE_GRAY;
@@ -151,8 +179,8 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
             destType = hasAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
         }
 
-        if (targetW == source.getWidth() && targetH == source.getHeight() && source.getType() == destType && !(needsOpaque && hasAlpha)) {
-            return source;
+        if (targetW == oriented.getWidth() && targetH == oriented.getHeight() && oriented.getType() == destType && !(needsOpaque && hasAlpha)) {
+            return oriented;
         }
 
         BufferedImage canvas = new BufferedImage(targetW, targetH, destType);
@@ -165,11 +193,41 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
                 g.setColor(new Color(opts.backgroundRgb()));
                 g.fillRect(0, 0, targetW, targetH);
             }
-            g.drawImage(source, 0, 0, targetW, targetH, null);
+            g.drawImage(oriented, 0, 0, targetW, targetH, null);
         } finally {
             g.dispose();
         }
         return canvas;
+    }
+
+    private static BufferedImage applyOrientation(BufferedImage source, int rotationDegrees, boolean flipH, boolean flipV) {
+        if (rotationDegrees == 0 && !flipH && !flipV) {
+            return source;
+        }
+        int srcW = source.getWidth();
+        int srcH = source.getHeight();
+        boolean swapsAxes = (rotationDegrees == 90 || rotationDegrees == 270);
+        int dstW = swapsAxes ? srcH : srcW;
+        int dstH = swapsAxes ? srcW : srcH;
+        int type = source.getColorModel().hasAlpha() ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+
+        BufferedImage out = new BufferedImage(dstW, dstH, type);
+        Graphics2D g = out.createGraphics();
+        try {
+            AffineTransform tx = new AffineTransform();
+            tx.translate(dstW / 2.0, dstH / 2.0);
+            if (flipH || flipV) {
+                tx.scale(flipH ? -1.0 : 1.0, flipV ? -1.0 : 1.0);
+            }
+            if (rotationDegrees != 0) {
+                tx.rotate(Math.toRadians(rotationDegrees));
+            }
+            tx.translate(-srcW / 2.0, -srcH / 2.0);
+            g.drawImage(source, tx, null);
+        } finally {
+            g.dispose();
+        }
+        return out;
     }
 
     private static void writeImage(BufferedImage image, FormatId target, Path stagedOutput, ImageOptions opts)

@@ -1009,13 +1009,8 @@ public class RenderTests
         var main = new MainWindow { DataContext = vm, Width = 1080, Height = 820 };
         main.Show();
         Pump();
-        var about = main.GetVisualDescendants().OfType<Filee.App.Views.Pages.AboutPage>().Single();
-        about.Supporters.Show(new SupporterList(
-            [new Supporter("Acme", "https://acme.example", "acme.png"), new Supporter("Globex", "https://globex.example")],
-            [new("Kim"), new("Lee"), new("Park")]), _ => Logo());
-        Pump();
-        CheckAcknowledgement(main);
-        Save(main, $"page-about-supporters-{language}.png");
+        _ = main.GetVisualDescendants().OfType<Filee.App.Views.Pages.AboutPage>().Single();
+        Save(main, $"page-about-{language}.png");
         main.Close();
 
         static void CheckAcknowledgement(Window target)
