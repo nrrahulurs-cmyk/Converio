@@ -238,6 +238,59 @@ class ConversionFidelityTest {
         assertEquals("worker", arr.get(1).get("name").asText());
     }
 
+    @Test
+    void highQualityJpegUses444ChromaAndGifQuantizerPreservesRichAdaptivePalette(@TempDir Path tmp) throws Exception {
+        // 1. Sharp red/blue alternating 2px vertical bars: 4:4:4 chroma keeps vivid separation without 4:2:0 smearing.
+        BufferedImage chromaTest = new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                chromaTest.setRGB(x, y, ((x / 2) % 2 == 0) ? 0xFFFF0000 : 0xFF0000FF);
+            }
+        }
+        Path chromaPng = tmp.resolve("chroma.png");
+        assertTrue(ImageIO.write(chromaTest, "png", chromaPng.toFile()));
+        Path chromaJpg = tmp.resolve("chroma-q95.jpg");
+        imageConverter.convert(new ConversionRequest<>(
+                chromaPng, chromaJpg, FormatId.of("png"), FormatId.of("jpg"),
+                new ImageOptions(95, 0, 0, false, 0xFFFFFF)));
+        BufferedImage decodedJpg = ImageIO.read(chromaJpg.toFile());
+        assertNotNull(decodedJpg);
+        Color redBar = new Color(decodedJpg.getRGB(4, 32));
+        Color blueBar = new Color(decodedJpg.getRGB(6, 32));
+        assertTrue(redBar.getRed() > 210 && redBar.getBlue() < 50, "4:4:4 JPEG should preserve crisp red bar, got " + redBar);
+        assertTrue(blueBar.getBlue() > 210 && blueBar.getRed() < 50, "4:4:4 JPEG should preserve crisp blue bar, got " + blueBar);
+
+        // 2. Smooth 256x128 RGB gradient + transparent margin -> GIF with Median-Cut + Floyd-Steinberg dithering.
+        BufferedImage gradient = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                if (x < 16) {
+                    gradient.setRGB(x, y, 0x00000000);
+                } else {
+                    int r = (x * 255) / 127;
+                    int g = (y * 255) / 127;
+                    int b = ((255 - x) * 255) / 255;
+                    gradient.setRGB(x, y, (0xFF << 24) | (r << 16) | (g << 8) | b);
+                }
+            }
+        }
+        Path gradPng = tmp.resolve("gradient.png");
+        assertTrue(ImageIO.write(gradient, "png", gradPng.toFile()));
+        Path gradGif = tmp.resolve("gradient.gif");
+        imageConverter.convert(new ConversionRequest<>(
+                gradPng, gradGif, FormatId.of("png"), FormatId.of("gif"), ImageOptions.defaults()));
+        BufferedImage decodedGif = ImageIO.read(gradGif.toFile());
+        assertNotNull(decodedGif);
+        assertEquals(0, (decodedGif.getRGB(4, 64) >>> 24) & 0xFF, "Transparent margin must stay transparent in GIF");
+        java.util.Set<Integer> uniqueColors = new java.util.HashSet<>();
+        for (int y = 0; y < 128; y++) {
+            for (int x = 16; x < 128; x++) {
+                uniqueColors.add(decodedGif.getRGB(x, y) & 0xFFFFFF);
+            }
+        }
+        assertTrue(uniqueColors.size() >= 100, "Adaptive Median-Cut GIF palette should preserve rich colors, got " + uniqueColors.size());
+    }
+
     /**
      * Inserts a minimal valid APP1 EXIF segment containing IFD0 Orientation tag (0x0112) right after JPEG SOI.
      */

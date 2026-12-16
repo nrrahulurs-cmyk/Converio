@@ -477,6 +477,10 @@ internal static class ImageEncoder
         switch (targetFormat)
         {
             case "jpg":
+                image.Quality = quality;
+                if (quality >= 90 && !options.MaxCompression && options.MaxSizeMb <= 0)
+                    image.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:4:4");
+                break;
             case "avif":
                 image.Quality = quality;
                 break;

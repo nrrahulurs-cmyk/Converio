@@ -464,7 +464,8 @@ public sealed class LibreOfficeConverter : IConverter
         Add([.. Calc, .. CalcReadOnly], ["pdf"], sheets ? Chosen : Fallback);
         Add(Impress, Impress, Fallback);
         Add(Impress, ["pdf"], slides ? Preferred : Fallback);
-        Add(["txt"], ["docx", "odt", "pdf"], Fallback + 3);
+        Add(["txt"], ["docx", "odt"], Fallback + 3);
+        edges.Add(new ConversionEdge("txt", "pdf", documents ? Chosen : Fallback + 3, DirectOnly: documents));
         // HTML never goes to PDF through LibreOffice's own HTML import (#1957): it ignores id and class rules,
         // display:none and transforms, and lets fixed-width tables run off the page. Text that rhwp can't draw goes
         // through the built-in reader and the DOCX writer instead (tables fitted to the page), then LibreOffice.

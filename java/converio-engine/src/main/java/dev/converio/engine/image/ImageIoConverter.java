@@ -12,11 +12,16 @@ import dev.converio.engine.model.ConversionModels.ConversionEdge;
 import dev.converio.engine.model.ConversionModels.ConversionRequest;
 import dev.converio.engine.model.ConversionModels.ImageOptions;
 import dev.converio.engine.model.FormatId;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageTypeSpecifier;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataNode;
 import javax.imageio.plugins.jpeg.JPEGImageWriteParam;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.image.BufferedImage;
@@ -32,14 +37,22 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Genuine Java ImageIO (+ TwelveMonkeys SPI) raster image converter.
+ * Studio-grade Java ImageIO (+ TwelveMonkeys SPI) raster image converter.
  *
  * <p>Applies EXIF auto-orientation ({@link ExifOrientationReader}), accurate ICC-to-sRGB color
- * normalization, composable {@link ImageTransformStrategy} stages (orientation, progressive bicubic
- * anti-halo resizing, Rec. 709 alpha-preserving grayscale/flattening), and format-tuned encoding
- * (optimized Huffman JPEG, lossless LZW/Deflate TIFF, PNG Gray+Alpha/RGBA).
+ * normalization, composable {@link ImageTransformStrategy} stages (orientation, separable Lanczos-3
+ * anti-halo resampling, Rec. 709 alpha-preserving grayscale/flattening), and studio-tuned encoding:
+ * <ul>
+ *   <li>JPEG: 4:4:4 full chroma subsampling at {@code quality >= 90} (zero colored-text/UI blur) + optimized Huffman tables.</li>
+ *   <li>TIFF: lossless LZW/Deflate compression by default.</li>
+ *   <li>GIF: adaptive Median-Cut 256-color palette + Floyd-Steinberg error-diffusion dithering ({@link GifQuantizer}).</li>
+ *   <li>PNG: lossless RGB / RGBA / true 2-channel Grayscale+Alpha.</li>
+ * </ul>
  */
 public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions> {
+    private static final String JPEG_META_FORMAT = "javax_imageio_jpeg_image_1.0";
+    private static final int FULL_CHROMA_QUALITY_THRESHOLD = 90;
+
     private static final List<FormatId> READ_FORMATS = List.of(
             FormatId.of("png"),
             FormatId.of("jpg"),
@@ -162,6 +175,10 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
             default -> target.value();
         };
 
+        BufferedImage toEncode = "gif".equals(writerName)
+                ? GifQuantizer.quantize(image)
+                : image;
+
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName(writerName);
         if (!writers.hasNext()) {
             throw new ConversionProcessingException("No ImageIO writer registered for target format: " + target);
@@ -174,7 +191,8 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
             writer.setOutput(ios);
             ImageWriteParam param = writer.getDefaultWriteParam();
             configureWriteParam(writerName, param, opts);
-            writer.write(null, new IIOImage(image, null, null), param);
+            IIOMetadata metadata = buildWriteMetadata(writer, writerName, toEncode, param, opts);
+            writer.write(null, new IIOImage(toEncode, null, metadata), param);
         } finally {
             writer.dispose();
         }
@@ -204,6 +222,35 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
                     param.setCompressionType(match);
                 }
             }
+        }
+    }
+
+    /**
+     * Enables full 4:4:4 chroma subsampling on high-quality JPEGs ({@code quality >= 90}) so sharp
+     * colored edges, text, and UI screenshots remain razor-crisp without chroma bleed.
+     */
+    private static IIOMetadata buildWriteMetadata(
+            ImageWriter writer, String writerName, BufferedImage image, ImageWriteParam param, ImageOptions opts) {
+        if (!"jpeg".equals(writerName) || opts.quality() < FULL_CHROMA_QUALITY_THRESHOLD) {
+            return null;
+        }
+        try {
+            IIOMetadata metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), param);
+            if (metadata == null || metadata.isReadOnly() || !JPEG_META_FORMAT.equals(metadata.getNativeMetadataFormatName())) {
+                return null;
+            }
+            IIOMetadataNode root = (IIOMetadataNode) metadata.getAsTree(JPEG_META_FORMAT);
+            NodeList specs = root.getElementsByTagName("componentSpec");
+            for (int i = 0; i < specs.getLength(); i++) {
+                if (specs.item(i) instanceof Element spec) {
+                    spec.setAttribute("HsamplingFactor", "1");
+                    spec.setAttribute("VsamplingFactor", "1");
+                }
+            }
+            metadata.setFromTree(JPEG_META_FORMAT, root);
+            return metadata;
+        } catch (RuntimeException | IOException ex) {
+            return null;
         }
     }
 

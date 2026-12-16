@@ -29,6 +29,8 @@ internal static class LibreOfficeProfile
     internal sealed record Setting(string Path, string Name, string Value, string? Type = null);
 
     private const string Scripting = "/org.openoffice.Office.Common/Security/Scripting";
+    private const string PdfExport = "/org.openoffice.Office.Common/Filter/PDF/Export";
+    private const string FontSubst = "/org.openoffice.Office.Common/Font/Substitution";
 
     internal static readonly Setting[] Settings =
     [
@@ -40,6 +42,35 @@ internal static class LibreOfficeProfile
         new("/org.openoffice.Office.Calc/Content/Update", "Link", "1"),
         new("/org.openoffice.Office.Writer/Filter/Import/VBA", "Executable", "false"),
         new("/org.openoffice.Office.Calc/Filter/Import/VBA", "Executable", "false"),
+        // Publication-grade PDF export: lossless image embedding, full native DPI, tagged PDF, embedded fonts.
+        new(PdfExport, "UseLosslessCompression", "true"),
+        new(PdfExport, "ReduceImageResolution", "false"),
+        new(PdfExport, "Quality", "100"),
+        new(PdfExport, "UseTaggedPDF", "true"),
+        new(PdfExport, "EmbedStandardFonts", "true"),
+        // Metric-compatible Microsoft Office font substitutions (Word 2024 Aptos, Calibri, Cambria, Consolas)
+        // so documents render cleanly in sans-serif/serif/mono instead of falling back to Times.
+        new(FontSubst, "Replacement", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "ReplaceFont", "Aptos"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "SubstituteFont", "Carlito"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos_display']", "ReplaceFont", "Aptos Display"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos_display']", "SubstituteFont", "Carlito"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos_display']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_aptos_display']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_calibri']", "ReplaceFont", "Calibri"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_calibri']", "SubstituteFont", "Carlito"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_calibri']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_calibri']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_cambria']", "ReplaceFont", "Cambria"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_cambria']", "SubstituteFont", "Caladea"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_cambria']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_cambria']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "ReplaceFont", "Consolas"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "SubstituteFont", "Liberation Mono"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "OnScreenOnly", "false"),
     ];
 
     /// <summary>The configuration file of a profile (-env:UserInstallation folder).</summary>

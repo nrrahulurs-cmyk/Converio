@@ -1492,8 +1492,8 @@ public sealed class PdfOptions
     /// <summary>Page margin in millimetres (ignored for <see cref="PdfPageSize.FitImage"/>).</summary>
     public double MarginMm { get; set; }
 
-    /// <summary>Resolution used when PDF pages are rendered to images.</summary>
-    public int RenderDpi { get; set; } = 150;
+    /// <summary>Resolution used when PDF pages are rendered to images (300 DPI print/Retina clarity).</summary>
+    public int RenderDpi { get; set; } = 300;
 
     /// <summary>Pages to process, e.g. <c>"1-3,5"</c>. Empty means all pages.</summary>
     public string PageRange { get; set; } = "";
