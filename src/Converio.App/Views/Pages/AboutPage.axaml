@@ -118,7 +118,7 @@
                 <TextBlock Text="{Binding UpdateButtonText}" />
               </StackPanel>
             </Button>
-            <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding UpdateStatus}" />
+            <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UpdateStatus}" />
           </WrapPanel>
         </StackPanel>
       </Border>
