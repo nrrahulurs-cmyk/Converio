@@ -37,7 +37,7 @@ public sealed class JavaRoutePlanBackend : IRoutePlanBackend, IDisposable
         if (string.IsNullOrWhiteSpace(jarPath))
             throw new ArgumentException("JAR path must be provided.", nameof(jarPath));
         _jarPath = Path.GetFullPath(jarPath);
-        _javaExecutable = string.IsNullOrWhiteSpace(javaExecutable) ? ResolveJavaExecutable() : javaExecutable;
+        _javaExecutable = string.IsNullOrWhiteSpace(javaExecutable) ? ResolveJavaExecutable(_jarPath) : javaExecutable;
         _strict = strict;
     }
 
@@ -53,7 +53,7 @@ public sealed class JavaRoutePlanBackend : IRoutePlanBackend, IDisposable
                     "Build it with: mvn -f java/converio-planner/pom.xml package");
             return null;
         }
-        return new JavaRoutePlanBackend(jar, ResolveJavaExecutable(), strict);
+        return new JavaRoutePlanBackend(jar, ResolveJavaExecutable(jar), strict);
     }
 
     /// <summary>Locates the shaded <c>converio-planner.jar</c> via env var, app directory, or repo layout.</summary>
@@ -288,16 +288,33 @@ public sealed class JavaRoutePlanBackend : IRoutePlanBackend, IDisposable
         _process = null;
     }
 
-    private static string ResolveJavaExecutable()
+    private static string ResolveJavaExecutable(string? jarPath = null)
     {
+        var binaryName = OperatingSystem.IsWindows() ? "java.exe" : "java";
+
+        if (!string.IsNullOrWhiteSpace(jarPath) && Path.GetDirectoryName(jarPath) is { } jarDir)
+        {
+            var bundledBesideJar = Path.Combine(jarDir, "runtime", "bin", binaryName);
+            if (File.Exists(bundledBesideJar))
+                return bundledBesideJar;
+        }
+
+        var bundledInApp = Path.Combine(AppContext.BaseDirectory, "engines", "java", "runtime", "bin", binaryName);
+        if (File.Exists(bundledInApp))
+            return bundledInApp;
+
+        var bundledInMacResources = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "java-runtime", "bin", binaryName));
+        if (File.Exists(bundledInMacResources))
+            return bundledInMacResources;
+
         var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
         if (!string.IsNullOrWhiteSpace(javaHome))
         {
-            var exe = Path.Combine(javaHome, "bin", OperatingSystem.IsWindows() ? "java.exe" : "java");
+            var exe = Path.Combine(javaHome, "bin", binaryName);
             if (File.Exists(exe))
                 return exe;
         }
-        return "java";
+        return binaryName;
     }
 }
 

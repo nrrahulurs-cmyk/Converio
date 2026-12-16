@@ -459,14 +459,34 @@ public sealed class JavaEngineConverter : IConverter, IImageTransformer, IDispos
         if (!string.IsNullOrWhiteSpace(_explicitJavaExecutable))
             return _explicitJavaExecutable;
 
+        var binaryName = OperatingSystem.IsWindows() ? "java.exe" : "java";
+
+        // 1. Prefer the custom jlink Java 21 runtime packaged alongside converio-engine.jar.
+        if (ResolveJarPath() is { } jar && Path.GetDirectoryName(jar) is { } jarDir)
+        {
+            var bundledBesideJar = Path.Combine(jarDir, "runtime", "bin", binaryName);
+            if (File.Exists(bundledBesideJar))
+                return bundledBesideJar;
+        }
+
+        // 2. Check the packaged app engines/java/runtime and macOS Contents/Resources/java-runtime directories.
+        var bundledInApp = Path.Combine(AppContext.BaseDirectory, "engines", "java", "runtime", "bin", binaryName);
+        if (File.Exists(bundledInApp))
+            return bundledInApp;
+
+        var bundledInMacResources = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Resources", "java-runtime", "bin", binaryName));
+        if (File.Exists(bundledInMacResources))
+            return bundledInMacResources;
+
+        // 3. Fall back to JAVA_HOME or system PATH.
         var javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
         if (!string.IsNullOrWhiteSpace(javaHome))
         {
-            var exe = Path.Combine(javaHome, "bin", OperatingSystem.IsWindows() ? "java.exe" : "java");
+            var exe = Path.Combine(javaHome, "bin", binaryName);
             if (File.Exists(exe))
                 return exe;
         }
-        return OperatingSystem.IsWindows() ? "java.exe" : "java";
+        return binaryName;
     }
 
     private static TimeSpan ResolveConfiguredTimeout()
