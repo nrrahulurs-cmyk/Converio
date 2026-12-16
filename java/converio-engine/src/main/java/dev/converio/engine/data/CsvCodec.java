@@ -17,8 +17,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -96,10 +94,10 @@ public final class CsvCodec implements StructuredDataCodec {
         List<Map<String, String>> rows = new ArrayList<>();
         if (target.isArray()) {
             for (JsonNode element : target) {
-                rows.add(flattenElement(element));
+                rows.add(StructuredDataTreeProcessor.flatten(element));
             }
         } else {
-            rows.add(flattenElement(target));
+            rows.add(StructuredDataTreeProcessor.flatten(target));
         }
         return rows;
     }
@@ -116,35 +114,5 @@ public final class CsvCodec implements StructuredDataCodec {
             }
         }
         return node;
-    }
-
-    private Map<String, String> flattenElement(JsonNode element) {
-        Map<String, String> row = new LinkedHashMap<>();
-        if (element.isObject()) {
-            flattenObject("", element, row);
-        } else {
-            row.put("value", scalarText(element));
-        }
-        return row;
-    }
-
-    private void flattenObject(String prefix, JsonNode obj, Map<String, String> out) {
-        Iterator<Map.Entry<String, JsonNode>> fields = obj.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> entry = fields.next();
-            String key = prefix.isEmpty() ? entry.getKey() : prefix + "." + entry.getKey();
-            JsonNode value = entry.getValue();
-            if (value.isObject()) {
-                flattenObject(key, value, out);
-            } else if (value.isArray()) {
-                out.put(key, value.toString());
-            } else {
-                out.put(key, scalarText(value));
-            }
-        }
-    }
-
-    private static String scalarText(JsonNode node) {
-        return node == null || node.isNull() ? "" : node.asText();
     }
 }

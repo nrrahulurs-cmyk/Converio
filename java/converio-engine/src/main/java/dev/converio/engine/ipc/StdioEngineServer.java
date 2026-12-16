@@ -5,7 +5,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.converio.engine.concurrency.BoundedConversionExecutor;
+import dev.converio.engine.concurrency.BoundedConversionExecutor.ExecutorSnapshot;
 import dev.converio.engine.exception.ConverioException;
+import dev.converio.engine.exception.ConverioException.EngineOverloadedException;
 import dev.converio.engine.exception.ConverioException.ProtocolException;
 import dev.converio.engine.exception.ErrorCode;
 import dev.converio.engine.model.ConversionModels.ConversionEdge;
@@ -25,18 +28,16 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Versioned zero-network NDJSON (line-delimited JSON) stdin/stdout server for the Converio Java 21 engine.
  *
  * <p>Protocol {@value #PROTOCOL_VERSION}:
- * Every request JSON object declares {@code "op"} and (when specified) {@code "protocolVersion": 1}.
- * Supports synchronous request-response and streaming progress frames ({@code "streamProgress": true})
- * plus cooperative cancellation ({@code "op": "cancel", "requestId": "..."}).
+ * Uses {@link BoundedConversionExecutor} (bounded {@code ArrayBlockingQueue}, {@code Semaphore},
+ * {@code ConcurrentHashMap}, {@code ConcurrentLinkedDeque}) for backpressure and safe cancellation,
+ * and {@link ReentrantLock} to serialize NDJSON frames onto stdout.
  */
 public final class StdioEngineServer {
     public static final int PROTOCOL_VERSION = 1;
@@ -49,13 +50,17 @@ public final class StdioEngineServer {
     private final ObjectMapper mapper = new ObjectMapper();
 
     public StdioEngineServer(ConverterRegistry registry) {
-        this.registry = registry;
+        this.registry = Objects.requireNonNull(registry, "registry");
     }
 
     public void serve(InputStream in, OutputStream out) throws IOException {
-        Object writeLock = new Object();
-        Map<String, Future<?>> inFlight = new ConcurrentHashMap<>();
-        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        try (BoundedConversionExecutor executor = new BoundedConversionExecutor()) {
+            serve(in, out, executor);
+        }
+    }
+
+    public void serve(InputStream in, OutputStream out, BoundedConversionExecutor executor) throws IOException {
+        ReentrantLock writeLock = new ReentrantLock();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
              BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
             String line;
@@ -74,18 +79,16 @@ public final class StdioEngineServer {
                 boolean streamProgress = parsed.path("streamProgress").asBoolean(false);
 
                 if ("cancel".equals(op)) {
-                    String targetId = textOrNull(parsed, "requestId");
-                    boolean cancelled = false;
-                    if (targetId != null) {
-                        Future<?> f = inFlight.remove(targetId);
-                        if (f != null) {
-                            cancelled = f.cancel(true);
-                        }
-                    }
+                    boolean cancelled = executor.cancel(requestId);
                     ObjectNode ack = okBase(requestId);
                     ack.put("type", "cancelAck");
                     ack.put("cancelled", cancelled);
                     writeJsonLine(writer, writeLock, ack);
+                    continue;
+                }
+
+                if ("stats".equals(op)) {
+                    writeJsonLine(writer, writeLock, handleStats(requestId, executor.snapshot()));
                     continue;
                 }
 
@@ -110,29 +113,23 @@ public final class StdioEngineServer {
                             Thread.currentThread().interrupt();
                         }
                     };
-                    Future<?> future = executor.submit(() -> {
-                        try {
+                    try {
+                        executor.submit(reqKey, () -> {
                             ObjectNode response = handleLine(rawLine, listener);
                             response.put("type", "result");
                             writeJsonLine(writer, writeLock, response);
-                        } catch (IOException ignored) {
-                            // Output stream closed by parent process.
-                        } finally {
-                            inFlight.remove(reqKey);
-                        }
-                    });
-                    inFlight.put(reqKey, future);
+                            return null;
+                        });
+                    } catch (EngineOverloadedException ex) {
+                        ObjectNode overloaded = error(ex.getErrorCode(), ex.getMessage(), requestId, ex.getDetails());
+                        overloaded.put("type", "result");
+                        writeJsonLine(writer, writeLock, overloaded);
+                    }
                     continue;
                 }
 
                 if ("shutdown".equals(op)) {
-                    for (Future<?> f : inFlight.values()) {
-                        try {
-                            f.get();
-                        } catch (Exception ignored) {
-                            // Task completed with error or cancellation.
-                        }
-                    }
+                    executor.awaitInFlight();
                     ObjectNode ok = okBase(requestId);
                     ok.put("shutdown", true);
                     writeJsonLine(writer, writeLock, ok);
@@ -142,11 +139,6 @@ public final class StdioEngineServer {
                 ObjectNode response = handleLine(line, ProgressListener.NOOP);
                 writeJsonLine(writer, writeLock, response);
             }
-        } finally {
-            for (Future<?> f : inFlight.values()) {
-                f.cancel(true);
-            }
-            executor.shutdownNow();
         }
     }
 
@@ -216,6 +208,17 @@ public final class StdioEngineServer {
             converters.add(cNode);
         }
         ok.set("converters", converters);
+
+        ObjectNode adjacency = mapper.createObjectNode();
+        for (FormatId source : registry.supportedSourceFormats()) {
+            ArrayNode targets = mapper.createArrayNode();
+            for (FormatId target : registry.supportedTargets(source)) {
+                targets.add(target.value());
+            }
+            adjacency.set(source.value(), targets);
+        }
+        ok.set("adjacency", adjacency);
+        ok.put("totalFormats", registry.supportedFormats().size());
         ok.put("totalEdges", registry.edgeIndex().size());
         return ok;
     }
@@ -230,6 +233,12 @@ public final class StdioEngineServer {
             ids.add(converter.id());
         }
         ok.set("converters", ids);
+        return ok;
+    }
+
+    private ObjectNode handleStats(String requestId, ExecutorSnapshot snapshot) {
+        ObjectNode ok = okBase(requestId);
+        ok.set("executor", mapper.valueToTree(snapshot));
         return ok;
     }
 
@@ -266,12 +275,15 @@ public final class StdioEngineServer {
         }
     }
 
-    private void writeJsonLine(BufferedWriter writer, Object lock, ObjectNode node) throws IOException {
+    private void writeJsonLine(BufferedWriter writer, ReentrantLock lock, ObjectNode node) throws IOException {
         String serialized = mapper.writeValueAsString(node);
-        synchronized (lock) {
+        lock.lock();
+        try {
             writer.write(serialized);
             writer.newLine();
             writer.flush();
+        } finally {
+            lock.unlock();
         }
     }
 

@@ -72,6 +72,15 @@ public class ConverioException extends Exception {
         }
     }
 
+    public static final class EngineOverloadedException extends ConverioException {
+        public EngineOverloadedException(int queueCapacity) {
+            super(ErrorCode.ENGINE_OVERLOADED,
+                    "Java conversion worker queue is full (capacity=" + queueCapacity + ").",
+                    null,
+                    Map.of("queueCapacity", queueCapacity));
+        }
+    }
+
     public static final class ProtocolException extends ConverioException {
         public ProtocolException(ErrorCode code, String message) {
             super(code, message);
