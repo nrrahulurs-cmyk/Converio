@@ -6,6 +6,7 @@ import dev.converio.engine.exception.ConverioException.ConversionProcessingExcep
 import dev.converio.engine.exception.ConverioException.InvalidInputException;
 import dev.converio.engine.factory.ConversionOptionsFactory;
 import dev.converio.engine.factory.ConverterFactory;
+import dev.converio.engine.image.strategy.ColorSpaceTransformStrategy;
 import dev.converio.engine.image.strategy.ImageTransformStrategy;
 import dev.converio.engine.model.ConversionModels.ConversionEdge;
 import dev.converio.engine.model.ConversionModels.ConversionRequest;
@@ -16,6 +17,7 @@ import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.plugins.jpeg.JPEGImageWriteParam;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -24,6 +26,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,8 +34,10 @@ import java.util.Set;
 /**
  * Genuine Java ImageIO (+ TwelveMonkeys SPI) raster image converter.
  *
- * <p>Uses the Strategy pattern ({@link ImageTransformStrategy}) for composable orientation, resizing,
- * and color-space/alpha-flattening stages, and {@link ConversionOptionsFactory} for option parsing.
+ * <p>Applies EXIF auto-orientation ({@link ExifOrientationReader}), accurate ICC-to-sRGB color
+ * normalization, composable {@link ImageTransformStrategy} stages (orientation, progressive bicubic
+ * anti-halo resizing, Rec. 709 alpha-preserving grayscale/flattening), and format-tuned encoding
+ * (optimized Huffman JPEG, lossless LZW/Deflate TIFF, PNG Gray+Alpha/RGBA).
  */
 public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions> {
     private static final List<FormatId> READ_FORMATS = List.of(
@@ -111,10 +116,17 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
     protected Map<String, Object> doConvert(Path input, Path stagedOutput, ConversionRequest<ImageOptions> request)
             throws ConverioException, IOException {
         checkCancelled();
-        request.progressListener().onProgress(0.20, "decoding", "Decoding " + request.from() + " image");
-        BufferedImage source = ImageIO.read(input.toFile());
-        if (source == null) {
+        request.progressListener().onProgress(0.18, "decoding", "Decoding " + request.from() + " image");
+        int exifOrientation = ExifOrientationReader.readOrientation(input);
+        BufferedImage raw = ImageIO.read(input.toFile());
+        if (raw == null) {
             throw new InvalidInputException("ImageIO could not decode input image (" + request.from() + "): " + input.getFileName());
+        }
+
+        // Normalize wide-gamut / CMYK ICC profiles to sRGB and apply EXIF orientation before transforms.
+        BufferedImage source = ColorSpaceTransformStrategy.normalizeToSrgbIfNeeded(raw);
+        if (exifOrientation > 1) {
+            source = ExifOrientationReader.applyOrientation(source, exifOrientation);
         }
 
         checkCancelled();
@@ -137,6 +149,7 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
         meta.put("outputWidth", processed.getWidth());
         meta.put("outputHeight", processed.getHeight());
         meta.put("hasAlpha", processed.getColorModel().hasAlpha());
+        meta.put("exifOrientation", exifOrientation);
         meta.put("strategiesApplied", strategies.size());
         return meta;
     }
@@ -160,13 +173,57 @@ public final class ImageIoConverter extends AbstractFormatConverter<ImageOptions
             }
             writer.setOutput(ios);
             ImageWriteParam param = writer.getDefaultWriteParam();
-            if ("jpeg".equals(writerName) && param.canWriteCompressed()) {
-                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                param.setCompressionQuality(opts.quality() / 100.0f);
-            }
+            configureWriteParam(writerName, param, opts);
             writer.write(null, new IIOImage(image, null, null), param);
         } finally {
             writer.dispose();
         }
+    }
+
+    private static void configureWriteParam(String writerName, ImageWriteParam param, ImageOptions opts) {
+        if ("jpeg".equals(writerName) && param.canWriteCompressed()) {
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionQuality(opts.quality() / 100.0f);
+            if (param instanceof JPEGImageWriteParam jpegParam) {
+                jpegParam.setOptimizeHuffmanTables(true);
+            }
+            return;
+        }
+
+        if ("tiff".equals(writerName) && param.canWriteCompressed()) {
+            String desired = opts.tiffCompression();
+            if ("none".equals(desired)) {
+                param.setCompressionMode(ImageWriteParam.MODE_DISABLED);
+                return;
+            }
+            String[] supported = param.getCompressionTypes();
+            if (supported != null) {
+                String match = matchTiffCompression(supported, desired);
+                if (match != null) {
+                    param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                    param.setCompressionType(match);
+                }
+            }
+        }
+    }
+
+    private static String matchTiffCompression(String[] supported, String desired) {
+        String[] candidates = switch (desired) {
+            case "zip", "deflate", "zlib" -> new String[]{"Deflate", "ZLib", "LZW"};
+            default -> new String[]{"LZW", "Deflate", "ZLib"};
+        };
+        for (String candidate : candidates) {
+            for (String type : supported) {
+                if (type != null && type.equalsIgnoreCase(candidate)) {
+                    return type;
+                }
+            }
+        }
+        for (String type : supported) {
+            if (type != null && type.toLowerCase(Locale.ROOT).contains("lzw")) {
+                return type;
+            }
+        }
+        return null;
     }
 }

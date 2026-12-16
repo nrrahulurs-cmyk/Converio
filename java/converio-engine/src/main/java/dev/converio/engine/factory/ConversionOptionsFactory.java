@@ -30,8 +30,10 @@ public final class ConversionOptionsFactory {
         boolean flipVertical = boolOpt(rawOptions, "flipVertical", false);
         int resizePercent = intOpt(rawOptions, "resizePercent", 0);
         int longEdge = intOpt(rawOptions, "longEdge", 0);
+        String tiffCompression = rawOptions.get("tiffCompression") instanceof String s
+                ? s : ImageOptions.DEFAULT_TIFF_COMPRESSION;
         return new ImageOptions(quality, maxWidth, maxHeight, grayscale, bgRgb,
-                rotationDegrees, flipHorizontal, flipVertical, resizePercent, longEdge);
+                rotationDegrees, flipHorizontal, flipVertical, resizePercent, longEdge, tiffCompression);
     }
 
     public static DataOptions createDataOptions(Map<String, Object> rawOptions) {

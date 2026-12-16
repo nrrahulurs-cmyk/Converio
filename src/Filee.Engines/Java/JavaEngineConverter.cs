@@ -604,6 +604,15 @@ public sealed class JavaEngineConverter : IConverter, IImageTransformer, IDispos
                 opts["grayscale"] = true;
             if (TryParseHexRgb(img.Background, out var rgb))
                 opts["backgroundRgb"] = rgb;
+            if (string.Equals(step.To, "tiff", StringComparison.OrdinalIgnoreCase))
+            {
+                opts["tiffCompression"] = img.TiffCompression switch
+                {
+                    TiffCompression.None => "none",
+                    TiffCompression.Zip => "zip",
+                    _ => "lzw",
+                };
+            }
 
             var rot = img.Rotation switch
             {
@@ -665,7 +674,10 @@ public sealed class JavaEngineConverter : IConverter, IImageTransformer, IDispos
         var edges = new List<ConversionEdge>();
         foreach (var from in ImageReadFormats)
             foreach (var to in ImageWriteFormats)
-                edges.Add(new ConversionEdge(from, to, Cost: PreferredEdgeCost));
+                edges.Add(new ConversionEdge(
+                    from,
+                    to,
+                    Cost: to == "gif" && from != "gif" ? PreferredEdgeCost + 2 : PreferredEdgeCost));
 
         foreach (var from in DataFormats)
             foreach (var to in DataFormats)

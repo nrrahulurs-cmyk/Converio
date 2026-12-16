@@ -74,10 +74,10 @@ public sealed class EngineEnvironment(string dataDirectory)
     public static bool LibreOfficeForHwp { get; set; }
 
     /// <summary>LibreOffice converts Word documents to PDF (Settings → Engines). Re-check after a change.</summary>
-    public static bool LibreOfficeForDocuments { get; set; }
+    public static bool LibreOfficeForDocuments { get; set; } = true;
 
     /// <summary>LibreOffice converts spreadsheets to PDF (Settings → Engines). Re-check after a change.</summary>
-    public static bool LibreOfficeForSheets { get; set; }
+    public static bool LibreOfficeForSheets { get; set; } = true;
 
     /// <summary>Programs required by each engine package on the current operating system.</summary>
     public static IReadOnlyDictionary<string, string[]> OwnCopyPrograms { get; } = Programs(OperatingSystem.IsWindows());

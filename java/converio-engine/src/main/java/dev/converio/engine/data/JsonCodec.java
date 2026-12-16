@@ -1,5 +1,7 @@
 package dev.converio.engine.data;
 
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -14,11 +16,15 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Jackson JSON codec implementing {@link StructuredDataCodec}.
+ * High-fidelity Jackson JSON codec implementing {@link StructuredDataCodec}.
+ *
+ * <p>Strips UTF-8 BOM on read and preserves exact decimal precision via {@link DeserializationFeature#USE_BIG_DECIMAL_FOR_FLOATS}.
  */
 public final class JsonCodec implements StructuredDataCodec {
     private static final FormatId FORMAT = FormatId.of("json");
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = new ObjectMapper()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .enable(JsonGenerator.Feature.WRITE_BIGDECIMAL_AS_PLAIN);
 
     @Override
     public FormatId format() {
@@ -28,9 +34,10 @@ public final class JsonCodec implements StructuredDataCodec {
     @Override
     public JsonNode read(InputStream input, DataOptions options) throws ConverioException {
         try {
-            JsonNode node = mapper.readTree(input);
+            byte[] raw = XmlCodec.stripUtf8Bom(input.readAllBytes());
+            JsonNode node = mapper.readTree(raw);
             if (node == null || node.isMissingNode()) {
-                throw new ConversionProcessingException("JSON input produced no document.");
+                throw new ConversionProcessingException("JSON input is empty.");
             }
             return node;
         } catch (IOException ex) {

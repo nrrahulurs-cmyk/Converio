@@ -43,10 +43,12 @@ public final class ConversionModels {
             boolean flipHorizontal,
             boolean flipVertical,
             int resizePercent,
-            int longEdge
+            int longEdge,
+            String tiffCompression
     ) implements ConversionOptions {
         public static final int DEFAULT_QUALITY = 90;
         public static final int DEFAULT_WHITE_RGB = 0xFFFFFF;
+        public static final String DEFAULT_TIFF_COMPRESSION = "lzw";
 
         public ImageOptions {
             if (quality < 1 || quality > 100) {
@@ -64,10 +66,28 @@ public final class ConversionModels {
             }
             rotationDegrees = normalizedRotation;
             backgroundRgb = backgroundRgb & 0xFFFFFF;
+            tiffCompression = (tiffCompression == null || tiffCompression.isBlank())
+                    ? DEFAULT_TIFF_COMPRESSION
+                    : tiffCompression.trim().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        public ImageOptions(
+                int quality,
+                int maxWidth,
+                int maxHeight,
+                boolean grayscale,
+                int backgroundRgb,
+                int rotationDegrees,
+                boolean flipHorizontal,
+                boolean flipVertical,
+                int resizePercent,
+                int longEdge) {
+            this(quality, maxWidth, maxHeight, grayscale, backgroundRgb,
+                    rotationDegrees, flipHorizontal, flipVertical, resizePercent, longEdge, DEFAULT_TIFF_COMPRESSION);
         }
 
         public ImageOptions(int quality, int maxWidth, int maxHeight, boolean grayscale, int backgroundRgb) {
-            this(quality, maxWidth, maxHeight, grayscale, backgroundRgb, 0, false, false, 0, 0);
+            this(quality, maxWidth, maxHeight, grayscale, backgroundRgb, 0, false, false, 0, 0, DEFAULT_TIFF_COMPRESSION);
         }
 
         public static ImageOptions defaults() {

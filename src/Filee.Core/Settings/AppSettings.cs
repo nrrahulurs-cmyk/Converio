@@ -395,15 +395,15 @@ public sealed class AppSettings
 
     /// <summary>
     /// With LibreOffice installed, Word documents (DOCX, DOC, ODT, RTF) → PDF go through it instead of the built-in
-    /// route: Chinese punctuation and line-start rules, fonts the built-in route lacks.
+    /// route: exact Word pagination, fonts, tables, equations, and margins.
     /// </summary>
-    public bool LibreOfficeForDocuments { get; set; }
+    public bool LibreOfficeForDocuments { get; set; } = true;
 
     /// <summary>
     /// With LibreOffice installed, spreadsheets (XLSX, XLS, ODS, CSV) → PDF go through it: print areas, page setup and
     /// page breaks as Excel prints them.
     /// </summary>
-    public bool LibreOfficeForSheets { get; set; }
+    public bool LibreOfficeForSheets { get; set; } = true;
 
     /// <summary>Every conversion keeps the created and modified dates of the original, whatever the preset says.</summary>
     public bool KeepFileDates { get; set; }
