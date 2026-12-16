@@ -4,6 +4,8 @@
 // two hops, e.g. HWPX → PDF (rhwp) → PNG (PDFium). Treating formats as nodes and converter edges as
 // weighted arcs lets new engines automatically unlock new routes without touching any other code.
 
+using System.Security.Cryptography;
+using System.Text;
 using Filee.Core.Formats;
 
 namespace Filee.Core.Conversion;
@@ -42,20 +44,32 @@ public sealed class RoutePlanner
 
     /// <summary>Every edge with its cost (priority penalty included), by source format.</summary>
     private readonly Dictionary<string, List<(IConverter Converter, ConversionEdge Edge, int Cost)>> _edgesFrom;
+    private readonly IReadOnlyList<IConverter> _converters;
+    private readonly IRoutePlanBackend? _backend;
+    private readonly Lazy<RouteGraphSnapshot>? _snapshot;
 
     /// <param name="converters">Converters that are currently available.</param>
     /// <param name="priorityPenalty">
     /// Extra cost per step for a converter, derived from the user's engine priority order.
     /// Keep it small (0..9) so priority breaks ties between engines without making routes longer.
     /// </param>
-    public RoutePlanner(IEnumerable<IConverter> converters, Func<IConverter, int>? priorityPenalty = null)
+    /// <param name="backend">
+    /// Optional external planning backend (e.g. <see cref="JavaRoutePlanBackend"/>). Defaults to
+    /// <see cref="RoutePlannerBackendRegistry.Default"/> when omitted; null runs purely in-process.
+    /// </param>
+    public RoutePlanner(IEnumerable<IConverter> converters, Func<IConverter, int>? priorityPenalty = null,
+        IRoutePlanBackend? backend = null)
     {
         var penalty = priorityPenalty ?? (_ => 0);
-        _edgesFrom = converters
+        _converters = converters.ToList();
+        _edgesFrom = _converters
             .SelectMany(c => c.Edges.Select(e =>
                 (c, e with { From = e.From.ToLowerInvariant(), To = e.To.ToLowerInvariant() }, e.Cost + penalty(c))))
             .GroupBy(e => e.Item2.From)
             .ToDictionary(g => g.Key, g => g.ToList());
+        _backend = backend ?? RoutePlannerBackendRegistry.Default;
+        if (_backend is not null)
+            _snapshot = new Lazy<RouteGraphSnapshot>(() => BuildSnapshot(_converters, penalty));
     }
 
     /// <summary>Returns the cheapest route, or <c>null</c> if the conversion is impossible.</summary>
@@ -96,6 +110,20 @@ public sealed class RoutePlanner
         bool ocr = false, bool caption = false, bool translate = false, bool metadata = false, bool upscale = false,
         string? ocrThrough = null)
     {
+        if (_backend is not null)
+        {
+            try
+            {
+                var query = new RoutePlanQuery(from, to, frames, shaping, motionPhoto, livePhoto, ocr, caption, translate,
+                    metadata, upscale, ocrThrough);
+                return Rehydrate(_backend.Plan(_snapshot!.Value, query));
+            }
+            catch (RoutePlanBackendUnavailableException)
+            {
+                // Non-strict external backend unavailable: fall back cleanly to in-process C# planner.
+            }
+        }
+
         from = from.ToLowerInvariant();
         to = to.ToLowerInvariant();
 
@@ -274,6 +302,20 @@ public sealed class RoutePlanner
         bool livePhoto = false, bool ocr = false, bool caption = false, bool translate = false, bool upscale = false,
         bool reprocess = false)
     {
+        if (_backend is not null)
+        {
+            try
+            {
+                var query = new RoutePlanThroughQuery(from, through, to, frames, shaping, motionPhoto, livePhoto, ocr,
+                    caption, translate, upscale, reprocess);
+                return Rehydrate(_backend.PlanThrough(_snapshot!.Value, query));
+            }
+            catch (RoutePlanBackendUnavailableException)
+            {
+                // Non-strict external backend unavailable: fall back cleanly to in-process C# planner.
+            }
+        }
+
         from = from.ToLowerInvariant();
         through = through.ToLowerInvariant();
         to = to.ToLowerInvariant();
@@ -370,4 +412,69 @@ public sealed class RoutePlanner
 
     private IReadOnlyList<(IConverter Converter, ConversionEdge Edge, int Cost)> EdgesFrom(string format) =>
         _edgesFrom.TryGetValue(format, out var edges) ? edges : [];
+
+    private Route? Rehydrate(RoutePlanResult? result)
+    {
+        if (result is null)
+            return null;
+        var steps = new List<RouteStep>(result.Steps.Count);
+        foreach (var step in result.Steps)
+        {
+            steps.Add(new RouteStep(
+                _converters[step.ConverterIndex], step.From, step.To,
+                FrameSequence: step.FrameSequence, Unshaped: step.Unshaped,
+                MotionPhoto: step.MotionPhoto, LivePhoto: step.LivePhoto,
+                Caption: step.Caption, Translate: step.Translate,
+                Metadata: step.Metadata, Upscale: step.Upscale));
+        }
+        return new Route(steps, result.Cost);
+    }
+
+    private static RouteGraphSnapshot BuildSnapshot(IReadOnlyList<IConverter> converters, Func<IConverter, int> penalty)
+    {
+        var imageFormats = FormatRegistry.Known
+            .Where(f => f.Category == FormatCategory.Image)
+            .Select(f => f.Id.ToLowerInvariant())
+            .ToArray();
+
+        var edges = new List<RouteEdgeSpec>();
+        var hashInput = new StringBuilder();
+        for (var i = 0; i < converters.Count; i++)
+        {
+            var c = converters[i];
+            var p = penalty(c);
+            foreach (var e in c.Edges)
+            {
+                var from = e.From.ToLowerInvariant();
+                var to = e.To.ToLowerInvariant();
+                var cost = e.Cost + p;
+                var sources = e.Sources?.Select(s => s.ToLowerInvariant()).ToArray();
+                edges.Add(new RouteEdgeSpec(
+                    i, c.Id, from, to, cost,
+                    e.ImageSourcesOnly, e.NotForImageSources, e.DirectOnly, e.FrameSequence,
+                    e.Unshaped, e.MotionPhoto, e.LivePhoto, e.Ocr, e.Caption, e.Translate,
+                    e.Metadata, e.Upscale, sources));
+
+                hashInput.Append(i).Append('|').Append(c.Id).Append('|').Append(from).Append('>').Append(to)
+                    .Append(':').Append(cost).Append('|')
+                    .Append(e.ImageSourcesOnly ? '1' : '0')
+                    .Append(e.NotForImageSources ? '1' : '0')
+                    .Append(e.DirectOnly ? '1' : '0')
+                    .Append(e.FrameSequence ? '1' : '0')
+                    .Append(e.Unshaped ? '1' : '0')
+                    .Append(e.MotionPhoto ? '1' : '0')
+                    .Append(e.LivePhoto ? '1' : '0')
+                    .Append(e.Ocr ? '1' : '0')
+                    .Append(e.Caption ? '1' : '0')
+                    .Append(e.Translate ? '1' : '0')
+                    .Append(e.Metadata ? '1' : '0')
+                    .Append(e.Upscale ? '1' : '0');
+                if (sources is not null)
+                    hashInput.Append('|').Append(string.Join(',', sources));
+                hashInput.Append('\n');
+            }
+        }
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput.ToString())));
+        return new RouteGraphSnapshot(hash, imageFormats, edges);
+    }
 }
