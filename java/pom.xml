@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>dev.converio</groupId>
+    <artifactId>converio-java-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>Converio Java 21 Hybrid Modules</name>
+    <description>
+        Parent Maven reactor for Converio's Java 21 LTS modules:
+        - converio-planner: control-plane multi-hop Dijkstra route planner
+        - converio-engine: modular ImageIO + Jackson file conversion engine
+    </description>
+
+    <modules>
+        <module>converio-planner</module>
+        <module>converio-engine</module>
+    </modules>
+</project>

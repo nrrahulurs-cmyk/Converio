@@ -19,9 +19,10 @@ dotnet --version
 java -version 2>&1 | head -n 1
 mvn -version | head -n 1
 
-echo "=== 2. Build & Test Java 21 Planner (Maven) ==="
-mvn -q -f java/converio-planner/pom.xml test package
+echo "=== 2. Build & Test Java 21 Maven Reactor (converio-planner + converio-engine) ==="
+mvn -q -f java/pom.xml test package
 java -jar java/converio-planner/target/converio-planner.jar --version
+java -jar java/converio-engine/target/converio-engine.jar --version
 
 echo "=== 3. Build .NET 10 Solution (Release) ==="
 dotnet build Filee.slnx -c Release -v minimal --nologo
@@ -32,9 +33,9 @@ dotnet test tests/Filee.Core.Tests/Filee.Core.Tests.csproj --no-build -c Release
 echo "=== 5. Platform Tests ==="
 dotnet test tests/Filee.Platform.Tests/Filee.Platform.Tests.csproj --no-build -c Release --nologo
 
-echo "=== 6. Zero-Network IL Invariant & Live 49-Engine Full-Graph Parity ==="
+echo "=== 6. Zero-Network IL Invariant, Live Full-Graph Parity & Java Engine Integration ==="
 dotnet test tests/Filee.Engines.Tests/Filee.Engines.Tests.csproj --no-build -c Release --nologo \
-  --filter 'FullyQualifiedName~CleanNoNetworkTests|FullyQualifiedName~HybridJavaEngineGraphParityTests' \
+  --filter 'FullyQualifiedName~CleanNoNetworkTests|FullyQualifiedName~HybridJavaEngineGraphParityTests|FullyQualifiedName~JavaEngineConverterTests' \
   --logger "console;verbosity=normal"
 
 echo "=== 7. Full CLI Test Suite under CONVERIO_JAVA_PLANNER=strict ==="
@@ -44,7 +45,20 @@ echo "=== 8. Converio Rebrand, Updater Safety, i18n Key Parity & UpdateService T
 dotnet test tests/Filee.App.Tests/Filee.App.Tests.csproj --no-build -c Release --nologo \
   --filter 'FullyQualifiedName~ConverioRebrandAndUpdaterTests|FullyQualifiedName~LocalizationResourceTests|FullyQualifiedName~ListSearchTests|FullyQualifiedName~WhatsNewTests|FullyQualifiedName~UpdateServiceTests'
 
-echo "=== 9. Live Desktop App Launch & Clean Shutdown under CONVERIO_JAVA_PLANNER=strict ==="
+echo "=== 9. Live End-to-End CLI Smoke (CONVERIO_JAVA_PLANNER=strict + CONVERIO_JAVA_ENGINE=strict) ==="
+SMOKE_DIR=$(mktemp -d /tmp/converio-full-hybrid.XXXXXX)
+mkdir -p "$SMOKE_DIR/data" "$SMOKE_DIR/out"
+printf '[{"name":"Converio","engine":"Java 21"}]\n' > "$SMOKE_DIR/sample.json"
+printf 'Converio C# fallback smoke test\n' > "$SMOKE_DIR/note.txt"
+CONVERIO_DATA_DIR="$SMOKE_DIR/data" CONVERIO_JAVA_PLANNER=strict CONVERIO_JAVA_ENGINE=strict \
+  ./src/Filee.Cli/bin/Release/net10.0/filee-cli convert "$SMOKE_DIR/sample.json" --to yaml -o "$SMOKE_DIR/out"
+CONVERIO_DATA_DIR="$SMOKE_DIR/data" CONVERIO_JAVA_PLANNER=strict CONVERIO_JAVA_ENGINE=strict \
+  ./src/Filee.Cli/bin/Release/net10.0/filee-cli convert "$SMOKE_DIR/out/sample.yaml" --to csv -o "$SMOKE_DIR/out"
+CONVERIO_DATA_DIR="$SMOKE_DIR/data" CONVERIO_JAVA_PLANNER=strict CONVERIO_JAVA_ENGINE=strict \
+  ./src/Filee.Cli/bin/Release/net10.0/filee-cli convert "$SMOKE_DIR/note.txt" --to hwpx -o "$SMOKE_DIR/out"
+rm -rf "$SMOKE_DIR"
+
+echo "=== 10. Live Desktop App Launch & Clean Shutdown under CONVERIO_JAVA_PLANNER=strict ==="
 python3 - <<'PY'
 import os, pathlib, signal, subprocess, tempfile, time
 

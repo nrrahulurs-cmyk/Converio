@@ -14,6 +14,7 @@ using Filee.Engines.Hwp;
 using Filee.Engines.Hwp.Hwpx;
 using Filee.Engines.Icns;
 using Filee.Engines.Infrastructure;
+using Filee.Engines.Java;
 using Filee.Engines.Magick;
 using Filee.Engines.Media;
 using Filee.Engines.Metadata;
@@ -49,6 +50,7 @@ public static class EngineRegistry
     private static IConverter[] Every(EngineEnvironment env, ILoggerFactory? loggers) =>
     [
         new MagickImageConverter(loggers?.CreateLogger<MagickImageConverter>()),
+        new JavaEngineConverter(loggers?.CreateLogger<JavaEngineConverter>()),
         new FolderIsoConverter(),
         new PdfSharpConverter(),
         new PdfiumConverter(),

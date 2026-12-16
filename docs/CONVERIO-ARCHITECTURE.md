@@ -2,7 +2,7 @@
 
 > **Upstream Authority:** `KnifeLemon/Filee` `v2.7.0` (`f0baf7005942592fd6ee27da9f431bbb85c919d0`, MIT License)  
 > **Target Branch:** `converio-java`  
-> **Target Stack:** Hybrid **.NET 10 (C#)** Execution Plane + **Java 21 LTS (Maven)** Conversion Route Planning Control Plane
+> **Target Stack:** Hybrid **.NET 10 (C#)** UI & Legacy Engine Plane + **Java 21 LTS (Maven)** Route Planning (`java/converio-planner`) & Modular File Conversion Engine (`java/converio-engine`)
 
 ---
 
@@ -244,3 +244,16 @@ All obligations are verified end-to-end via the single reproducible command `./b
   - `Filee.Core.Tests` + `HybridJavaPlannerTests`: **2,519 passed, 0 failed** (all 25 routing mode/guard combinations + envelope `PlanThrough`).
   - `HybridJavaEngineGraphParityTests` (live production graph): **50 converters, 7,722 edges, 795 differential queries (429 valid routes)** — **100% bit-for-bit identical** between C# .NET 10 and Java 21 LTS, `total = 439 ms`, **`avg = 0.553 ms/query`**.
 - [x] **OBL-06:** Verify full `Filee.Cli.Tests` (**202 passed, 0 failed, 2 skipped, 17 s**), live multi-engine `filee-cli` conversions (`TXT → HWPX → HWP → PDF → PNG → WEBP`), and live Avalonia Desktop App (`Filee`) lifecycle (startup + second-instance handover + clean `--quit`) all under `CONVERIO_JAVA_PLANNER=strict` on macOS `arm64`, plus `Filee.Platform.Tests` (**136 passed, 0 failed**).
+
+---
+
+## 10. Modular Java 21 File Conversion Engine (`java/converio-engine`)
+
+Building on the same zero-network NDJSON stdio IPC pattern and unified under the Maven multi-module reactor [`java/pom.xml`](../java/pom.xml), Converio adds a modular Java 21 conversion engine (`java/converio-engine/target/converio-engine.jar`) paired with an opt-in C# adapter (`Filee.Engines.Java.JavaEngineConverter`, enabled via `CONVERIO_JAVA_ENGINE=1|strict`):
+
+- **Genuine Open-Source Conversions:**
+  - **Images (`ImageIoConverter`):** Java `ImageIO` + TwelveMonkeys ImageIO (`3.12.0`) supporting reads from `png`, `jpg`/`jpeg`, `bmp`, `gif`, `tiff`/`tif`, `webp` and writes to `png`, `jpg`, `bmp`, `gif`, `tiff`, with alpha flattening onto background RGB, JPEG quality, aspect-preserving bicubic resizing, and grayscale conversion.
+  - **Structured Data (`StructuredDataConverter` + `JsonCodec`/`YamlCodec`/`XmlCodec`/`CsvCodec`):** Bidirectional `json ↔ yaml ↔ xml ↔ csv` using Jackson (`2.18.2`) with deterministic Java 21 `SequencedSet` CSV headers, nested-object dot-notation flattening, and XML collection wrapping/unwrapping.
+- **OOP & Language Architecture:** `FormatConverter<O extends ConversionOptions>` generic SPI, `AbstractFormatConverter<O>` Template Method base class (atomic NIO staging + SHA-256 `DigestInputStream`), Java 21 `sealed interface ConversionOptions`, `FormatId` encapsulated value object, `ConverterRegistry` polymorphic dispatch, and checked `ConverioException` hierarchy with machine-readable `ErrorCode`.
+- **Versioned JSON Protocol (`v1`) & CLI:** Supports `--stdio` (`ping`, `capabilities`, `convert`, `shutdown` with `protocolVersion = 1` enforcement), `--version`, `--capabilities`, and single-shot `convert`.
+- **Preservation of Existing Engines:** All 50 existing C# converters remain registered and active for all unsupported formats (e.g., `txt→hwpx`, `pdf→png`, `png→webp`, media, archives, OCR). By default (`CONVERIO_JAVA_ENGINE` unset), `JavaEngineConverter` reports unavailable so upstream behavior is 100% preserved. See [`java/converio-engine/README.md`](../java/converio-engine/README.md) for full details.

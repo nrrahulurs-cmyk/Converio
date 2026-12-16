@@ -17,7 +17,8 @@ Hold a trigger key (`Ctrl` on Windows/Linux, `Option` on macOS), drag files, and
 ## Architecture & Documentation
 
 - [docs/CONVERIO-ARCHITECTURE.md](docs/CONVERIO-ARCHITECTURE.md) — Complete reverse-engineered architecture, dependency graph, conversion lifecycle, UI/native/engine contracts, migration boundary trade-offs, NDJSON IPC specification, and verified parity ledger.
-- [java/converio-planner/README.md](java/converio-planner/README.md) — Java 21 LTS + Maven route planner build, activation flags, and Java third-party notices.
+- [java/converio-planner/README.md](java/converio-planner/README.md) — Java 21 LTS + Maven route planner (`converio-planner.jar`).
+- [java/converio-engine/README.md](java/converio-engine/README.md) — Modular Java 21 LTS + Maven conversion engine (`converio-engine.jar`, ImageIO + TwelveMonkeys + Jackson JSON/YAML/XML/CSV).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/ENGINES.md](docs/ENGINES.md) — Upstream Filee internal architecture and engine details.
 
 ---
