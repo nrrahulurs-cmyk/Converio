@@ -21,7 +21,7 @@ public sealed class MacOSIntegrationTests
     [Fact]
     public void ServiceSwitchWritesTheEntrySystemSettingsUses()
     {
-        Assert.Equal("\"com.filee.app - Convert with Filee - convertFiles\"", MacOSIntegrationFiles.ServiceStatusKey);
+        Assert.Equal("\"com.converio.app - Convert with Converio - convertFiles\"", MacOSIntegrationFiles.ServiceStatusKey);
         Assert.Contains("\"enabled_context_menu\" = 0;", MacOSIntegrationFiles.ServiceStatus(false));
         Assert.Contains("\"ContextMenu\" = 1;", MacOSIntegrationFiles.ServiceStatus(true));
     }
@@ -64,7 +64,7 @@ public sealed class MacOSIntegrationTests
         foreach (var (key, value) in permissions)
         {
             Assert.NotEqual(Property(root, key).Value, value);
-            Assert.StartsWith("O Filee ", value);
+            Assert.StartsWith("O Converio ", value);
             Assert.True(value.IsNormalized(), $"{language}: {key} is not NFC");
         }
         Assert.Contains(files, permissions["NSAppleEventsUsageDescription"]);

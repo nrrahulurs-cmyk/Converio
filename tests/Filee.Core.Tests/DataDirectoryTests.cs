@@ -10,21 +10,30 @@ public class DataDirectoryTests
     public void The_variable_moves_the_default_data_folder()
     {
         using var dir = new TempDir();
-        var before = Environment.GetEnvironmentVariable(UserDataStore.DirectoryVariable);
+        using var converioDir = new TempDir();
+        var beforeLegacy = Environment.GetEnvironmentVariable(UserDataStore.DirectoryVariable);
+        var beforeConverio = Environment.GetEnvironmentVariable(UserDataStore.ConverioDirectoryVariable);
         try
         {
+            Environment.SetEnvironmentVariable(UserDataStore.ConverioDirectoryVariable, null);
             Environment.SetEnvironmentVariable(UserDataStore.DirectoryVariable, dir.Path + Path.DirectorySeparatorChar);
             Assert.Equal(Path.GetFullPath(dir.Path), UserDataStore.OverrideDirectory);
             Assert.Equal(Path.GetFullPath(dir.Path), UserDataStore.DefaultDirectory);
 
+            Environment.SetEnvironmentVariable(UserDataStore.ConverioDirectoryVariable, converioDir.Path + Path.DirectorySeparatorChar);
+            Assert.Equal(Path.GetFullPath(converioDir.Path), UserDataStore.OverrideDirectory);
+            Assert.Equal(Path.GetFullPath(converioDir.Path), UserDataStore.DefaultDirectory);
+
+            Environment.SetEnvironmentVariable(UserDataStore.ConverioDirectoryVariable, null);
             Environment.SetEnvironmentVariable(UserDataStore.DirectoryVariable, null);
             Assert.Null(UserDataStore.OverrideDirectory);
-            Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Filee"),
+            Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Converio"),
                 UserDataStore.DefaultDirectory);
         }
         finally
         {
-            Environment.SetEnvironmentVariable(UserDataStore.DirectoryVariable, before);
+            Environment.SetEnvironmentVariable(UserDataStore.DirectoryVariable, beforeLegacy);
+            Environment.SetEnvironmentVariable(UserDataStore.ConverioDirectoryVariable, beforeConverio);
         }
     }
 

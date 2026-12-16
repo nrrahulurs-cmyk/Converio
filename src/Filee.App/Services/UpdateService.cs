@@ -62,6 +62,7 @@ public sealed partial class UpdateService : ObservableObject
 
     private readonly ILogger<UpdateService> _log;
     private readonly HttpClient _http;
+    private readonly bool _updatesDisabled;
     private DispatcherTimer? _timer;
     private ReleaseFile? _installer;
     private ReleaseFile? _checksums;
@@ -78,19 +79,24 @@ public sealed partial class UpdateService : ObservableObject
     /// </summary>
     internal const string MirrorRoot = "https://dl.filee.sh/";
 
-    public UpdateService(ILogger<UpdateService> log) : this(log, new HttpClientHandler())
+    /// <summary>True in Converio builds where upstream automatic updates are disabled so Filee cannot overwrite Converio.</summary>
+    public static bool UpstreamUpdatesDisabled =>
+        string.Equals(BuildValue("DisableUpstreamUpdates"), "true", StringComparison.OrdinalIgnoreCase);
+
+    public UpdateService(ILogger<UpdateService> log) : this(log, new HttpClientHandler(), disableUpstreamUpdates: UpstreamUpdatesDisabled)
     {
     }
 
     /// <param name="handler">Network access; tests pass a handler that simulates being offline.</param>
-    internal UpdateService(ILogger<UpdateService> log, HttpMessageHandler handler)
+    internal UpdateService(ILogger<UpdateService> log, HttpMessageHandler handler, bool disableUpstreamUpdates = false)
     {
         _log = log;
+        _updatesDisabled = disableUpstreamUpdates;
         // Downloads use their own stall timeout (StallTimeout); this one covers the API call, the response headers and
         // the small files (SHA256SUMS and its signature, a few hundred bytes). Waiting longer for those doesn't help: one
         // that hasn't come in 20 s is stuck, and the mirror is tried instead (FetchAsync).
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
-        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Filee", CurrentVersion));
+        _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Converio", CurrentVersion));
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
     }
 
@@ -138,8 +144,9 @@ public sealed partial class UpdateService : ObservableObject
     /// Whether this installed or marked portable copy supports in-place updates.
     /// </summary>
     public static bool CanSelfUpdate =>
-        (OperatingSystem.IsWindows() && (IsInstalled || PortableMode.IsEnabled))
-        || (OperatingSystem.IsLinux() && (IsInstalled || PortableMode.IsEnabled));
+        !UpstreamUpdatesDisabled
+        && ((OperatingSystem.IsWindows() && (IsInstalled || PortableMode.IsEnabled))
+            || (OperatingSystem.IsLinux() && (IsInstalled || PortableMode.IsEnabled)));
 
     internal static bool IsInstalledIn(string folder) =>
         File.Exists(Path.Combine(folder, "uninstall.exe")) || File.Exists(Path.Combine(folder, "unins000.exe"));
@@ -356,6 +363,11 @@ public sealed partial class UpdateService : ObservableObject
     /// </summary>
     internal async Task<bool> RefreshAsync(bool announce, CancellationToken cancellationToken = default)
     {
+        if (_updatesDisabled)
+        {
+            _log.LogInformation("Update check skipped: upstream automatic updates are disabled in Converio.");
+            return false;
+        }
         try
         {
             var api = RepositoryUrl.TrimEnd('/').Replace("https://github.com/", "https://api.github.com/repos/", StringComparison.OrdinalIgnoreCase)
@@ -447,6 +459,11 @@ public sealed partial class UpdateService : ObservableObject
     /// <summary>Checks shortly after start and then every few hours while <paramref name="enabled"/> says so.</summary>
     public void StartPeriodicChecks(Func<bool> enabled, TimeSpan firstDelay)
     {
+        if (_updatesDisabled)
+        {
+            _log.LogInformation("Periodic update checks are disabled in Converio.");
+            return;
+        }
         if (_timer is not null)
             return;
         _timer = new DispatcherTimer { Interval = firstDelay };
@@ -465,6 +482,11 @@ public sealed partial class UpdateService : ObservableObject
     /// </summary>
     public async Task UpdateAsync()
     {
+        if (_updatesDisabled)
+        {
+            _log.LogWarning("In-app update blocked: upstream automatic updates are disabled in Converio.");
+            return;
+        }
         if (IsBusy)
             return;
         if (!InstallsItself)

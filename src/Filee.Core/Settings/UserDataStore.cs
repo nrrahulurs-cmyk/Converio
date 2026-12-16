@@ -27,21 +27,28 @@ public sealed class UserDataStore
     }
 
     /// <summary>
-    /// Environment variable that moves all of Filee's per-user data (settings, logs, downloaded engines) to another
-    /// folder and gives that copy its own single instance: a development or test copy then never touches, or talks
-    /// to, the Filee the user runs. A copy started with it also leaves the system integration alone.
+    /// Primary environment variable that moves all of Converio's per-user data (settings, logs, downloaded engines)
+    /// to another folder and gives that copy its own single instance.
+    /// </summary>
+    public const string ConverioDirectoryVariable = "CONVERIO_DATA_DIR";
+
+    /// <summary>
+    /// Legacy upstream environment variable (<c>FILEE_DATA_DIR</c>) kept for compatibility with scripts and tests.
     /// </summary>
     public const string DirectoryVariable = "FILEE_DATA_DIR";
 
-    /// <summary>The folder <see cref="DirectoryVariable"/> points to (full path), or null when it is not set.</summary>
-    public static string? OverrideDirectory => DirectoryFrom(Environment.GetEnvironmentVariable(DirectoryVariable));
+    /// <summary>The folder <see cref="ConverioDirectoryVariable"/> or <see cref="DirectoryVariable"/> points to (full path), or null when unset.</summary>
+    public static string? OverrideDirectory =>
+        DirectoryFrom(Environment.GetEnvironmentVariable(ConverioDirectoryVariable))
+        ?? DirectoryFrom(Environment.GetEnvironmentVariable(DirectoryVariable));
 
     /// <summary>
-    /// Default data directory: %APPDATA%\Filee on Windows, ~/Library/Application Support/Filee on macOS, or the
-    /// folder in <see cref="DirectoryVariable"/>.
+    /// Default data directory: %APPDATA%\Converio on Windows, ~/Library/Application Support/Converio on macOS,
+    /// ~/.config/Converio on Linux, or the override folder in <see cref="ConverioDirectoryVariable"/> /
+    /// <see cref="DirectoryVariable"/>.
     /// </summary>
     public static string DefaultDirectory =>
-        OverrideDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Filee");
+        OverrideDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Converio");
 
     internal static string? DirectoryFrom(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(value.Trim()));

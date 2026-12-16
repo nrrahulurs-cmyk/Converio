@@ -81,7 +81,7 @@ public sealed class UnixPortableIntegrationTests : IDisposable
     [InlineData(false, true)]
     public void Mac_cleanup_preserves_entries_for_other_executables(bool ownAgent, bool ownWorkflow)
     {
-        var agent = Write("Library/LaunchAgents/com.filee.app.plist", MacOSIntegrationFiles.LaunchAgent(ownAgent ? Executable : Other));
+        var agent = Write("Library/LaunchAgents/com.converio.app.plist", MacOSIntegrationFiles.LaunchAgent(ownAgent ? Executable : Other));
         var workflow = WriteWorkflow(ownWorkflow ? Executable : Other);
         var sharedPreferences = Write("Library/Preferences/pbs.plist", "shared Finder service preferences");
         var cleanup = new MacOSPortableIntegration(Path.Combine(_root, "Library"));
@@ -109,12 +109,12 @@ public sealed class UnixPortableIntegrationTests : IDisposable
     [Fact]
     public void Mac_does_not_match_an_executable_passed_as_an_argument_to_another_program()
     {
-        Write("Library/LaunchAgents/com.filee.app.plist", MacOSIntegrationFiles.LaunchAgent(Other).Replace("--background", Executable));
+        Write("Library/LaunchAgents/com.converio.app.plist", MacOSIntegrationFiles.LaunchAgent(Other).Replace("--background", Executable));
         Write("Library/Services/Filee.workflow/Contents/document.wflow", "not a property list");
         var cleanup = new MacOSPortableIntegration(Path.Combine(_root, "Library"));
         Assert.False(cleanup.HasOwnedEntries(Executable));
         cleanup.RemoveOwnedEntries(Executable);
-        Assert.True(File.Exists(Path.Combine(_root, "Library/LaunchAgents/com.filee.app.plist")));
+        Assert.True(File.Exists(Path.Combine(_root, "Library/LaunchAgents/com.converio.app.plist")));
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public sealed class UnixPortableIntegrationTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Unix symbolic links.");
         var original = Write("original.plist", MacOSIntegrationFiles.LaunchAgent(Executable));
-        var agent = Path.Combine(_root, "Library/LaunchAgents/com.filee.app.plist");
+        var agent = Path.Combine(_root, "Library/LaunchAgents/com.converio.app.plist");
         Directory.CreateDirectory(Path.GetDirectoryName(agent)!);
         File.CreateSymbolicLink(agent, original);
         var cleanup = new MacOSPortableIntegration(Path.Combine(_root, "Library"));

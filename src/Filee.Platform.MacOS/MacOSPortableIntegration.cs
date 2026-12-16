@@ -11,7 +11,7 @@ public sealed class MacOSPortableIntegration(string userLibrary)
     /// <summary>Integration in the current user's Library.</summary>
     public static MacOSPortableIntegration Current => new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library"));
 
-    private string Agent => Path.Combine(userLibrary, "LaunchAgents", "com.filee.app.plist");
+    private string Agent => Path.Combine(userLibrary, "LaunchAgents", "com.converio.app.plist");
     private string Workflow => Path.Combine(userLibrary, "Services", "Filee.workflow");
 
     /// <summary>Whether a LaunchAgent or legacy workflow belongs to this executable.</summary>

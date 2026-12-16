@@ -40,7 +40,11 @@ dotnet test tests/Filee.Engines.Tests/Filee.Engines.Tests.csproj --no-build -c R
 echo "=== 7. Full CLI Test Suite under CONVERIO_JAVA_PLANNER=strict ==="
 CONVERIO_JAVA_PLANNER=strict dotnet test tests/Filee.Cli.Tests/Filee.Cli.Tests.csproj --no-build -c Release --nologo
 
-echo "=== 8. Live Desktop App Launch & Clean Shutdown under CONVERIO_JAVA_PLANNER=strict ==="
+echo "=== 8. Converio Rebrand, Updater Safety, i18n Key Parity & UpdateService Tests ==="
+dotnet test tests/Filee.App.Tests/Filee.App.Tests.csproj --no-build -c Release --nologo \
+  --filter 'FullyQualifiedName~ConverioRebrandAndUpdaterTests|FullyQualifiedName~LocalizationResourceTests|FullyQualifiedName~ListSearchTests|FullyQualifiedName~WhatsNewTests|FullyQualifiedName~UpdateServiceTests'
+
+echo "=== 9. Live Desktop App Launch & Clean Shutdown under CONVERIO_JAVA_PLANNER=strict ==="
 python3 - <<'PY'
 import os, pathlib, signal, subprocess, tempfile, time
 

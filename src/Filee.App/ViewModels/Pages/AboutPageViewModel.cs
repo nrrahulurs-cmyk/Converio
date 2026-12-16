@@ -43,6 +43,9 @@ public sealed partial class AboutPageViewModel : ObservableObject, IDisposable
 
     public bool HasWhatsNew => WhatsNewText is not null;
 
+    /// <summary>False in Converio builds where upstream automatic updates are disabled.</summary>
+    public bool UpdatesEnabled => !UpdateService.UpstreamUpdatesDisabled;
+
     [RelayCommand]
     private void ShowWhatsNew() => _whatsNew?.Show();
 
@@ -89,6 +92,12 @@ public sealed partial class AboutPageViewModel : ObservableObject, IDisposable
 
     private void ShowUpdateState(string? newer, bool afterCheck = false)
     {
+        if (UpdateService.UpstreamUpdatesDisabled)
+        {
+            UpdateAvailable = false;
+            UpdateStatus = _loc["general.updates_disabled"];
+            return;
+        }
         UpdateAvailable = newer is not null && !_updates.IsBusy;
         UpdateStatus = UpdateTexts.Status(_updates, _loc) is { } progress ? progress
             : newer is not null ? _loc.Format("general.update_available", newer)

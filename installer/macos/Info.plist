@@ -4,9 +4,9 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>mn</string><string>ko</string><string>zh-Hans</string><string>zh-Hant</string><string>pt-PT</string><string>pt-BR</string><string>de</string><string>it</string><string>id</string><string>vi</string><string>fa</string><string>ar</string><string>uk</string></array>
-    <key>CFBundleIdentifier</key><string>com.filee.app</string>
-    <key>CFBundleName</key><string>Filee</string>
-    <key>CFBundleDisplayName</key><string>Filee</string>
+    <key>CFBundleIdentifier</key><string>com.converio.app</string>
+    <key>CFBundleName</key><string>Converio</string>
+    <key>CFBundleDisplayName</key><string>Converio</string>
     <key>CFBundleExecutable</key><string>Filee</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>__VERSION__</string>
@@ -20,14 +20,14 @@
     <key>NSServices</key>
     <array>
         <dict>
-            <key>NSMenuItem</key><dict><key>default</key><string>Convert with Filee</string></dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>Convert with Converio</string></dict>
             <key>NSMessage</key><string>convertFiles</string>
             <key>NSPortName</key><string>Filee</string>
             <key>NSRequiredContext</key><dict/>
             <key>NSSendFileTypes</key><array><string>public.item</string></array>
         </dict>
     </array>
-    <key>NSAppleEventsUsageDescription</key><string>Filee reads selected Finder files when you use a conversion shortcut.</string>
-    <key>NSInputMonitoringUsageDescription</key><string>Filee detects your conversion shortcut and drag gesture to show the conversion menu.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Converio reads selected Finder files when you use a conversion shortcut.</string>
+    <key>NSInputMonitoringUsageDescription</key><string>Converio detects your conversion shortcut and drag gesture to show the conversion menu.</string>
 </dict>
 </plist>

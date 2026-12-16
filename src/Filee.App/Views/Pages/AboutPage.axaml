@@ -78,7 +78,7 @@
           <Image Source="avares://Filee/Assets/Icons/filee.png" Width="72" Height="72" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Text="Filee" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+              <TextBlock Text="Converio" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
               <!-- The version as a small pill, tinted with the accent (it follows the accent the user picked). The text colour
                    is set in the code-behind: the accent itself on dark, the deeper accent on light. -->
               <Border Classes="badge" Padding="10,3" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center"
@@ -107,9 +107,10 @@
       <Border Classes="card update-card">
         <StackPanel Spacing="12">
           <TextBlock Classes="h2" Text="{DynamicResource about.updates}" />
-          <ToggleSwitch Content="{DynamicResource general.check_updates}" IsChecked="{Binding CheckForUpdates}" />
+          <ToggleSwitch Content="{DynamicResource general.check_updates}" IsChecked="{Binding CheckForUpdates}"
+                        IsEnabled="{Binding UpdatesEnabled}" />
           <WrapPanel>
-            <Button Command="{Binding CheckNowCommand}" Margin="0,0,10,0">
+            <Button Command="{Binding CheckNowCommand}" IsEnabled="{Binding UpdatesEnabled}" Margin="0,0,10,0">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <!-- Turns while the check runs (Spin.IsActive follows CheckNowCommand.IsRunning; the code is in Controls/Spin.cs). -->
                 <PathIcon c:Spin.IsActive="{Binding CheckNowCommand.IsRunning}"

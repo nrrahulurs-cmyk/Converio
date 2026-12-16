@@ -1,2 +1,2 @@
-/* Finder's right-click menu: the title of Filee's service (NSServices in Info.plist). */
-"Convert with Filee" = "Convert with Filee";
+/* Finder's right-click menu: the title of Converio's service (NSServices in Info.plist). */
+"Convert with Converio" = "Convert with Converio";

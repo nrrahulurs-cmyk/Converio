@@ -24,7 +24,7 @@ internal static class Help
     };
 
     private static string General => $"""
-        Filee: convert files offline from the command line.
+        Converio (based on Filee): convert files offline from the command line.
 
         Usage:
           filee convert <files or folders...> --to <format> [options]

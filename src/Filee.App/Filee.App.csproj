@@ -69,6 +69,10 @@
       <_Parameter1>RepositoryUrl</_Parameter1>
       <_Parameter2>$(FileeRepositoryUrl)</_Parameter2>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(ConverioDisableUpstreamUpdates)' == 'true'">
+      <_Parameter1>DisableUpstreamUpdates</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
     <!-- Published builds (installer, portable zip) set -p:FileeRelease=true: only they register Explorer and startup
          entries (UpdateService.IsReleaseBuild), so running from source leaves the user's system alone. -->
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(FileeRelease)' == 'true'">
