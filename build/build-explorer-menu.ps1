@@ -92,7 +92,7 @@ $major, $minor, $patch = [int]$parts[0], [int]$parts[1], [int]$parts[2]
 $zig = Get-Zig
 $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $cache 'zig-cache'
 $env:ZIG_LOCAL_CACHE_DIR = Join-Path $cache 'zig-cache'
-$source = Join-Path $root 'src\Filee.ExplorerMenu'
+$source = Join-Path $root 'src\Converio.ExplorerMenu'
 $obj = Join-Path $cache 'explorer-menu-obj'
 New-Item -ItemType Directory -Force -Path $obj, $Destination | Out-Null
 

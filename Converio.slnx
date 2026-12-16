@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Converio.Core/Converio.Core.csproj" />
+    <Project Path="src/Converio.Engines/Converio.Engines.csproj" />
+    <Project Path="src/Converio.Platform.Windows/Converio.Platform.Windows.csproj" />
+    <Project Path="src/Converio.Platform.Linux/Converio.Platform.Linux.csproj" />
+    <Project Path="src/Converio.Platform.MacOS/Converio.Platform.MacOS.csproj" />
+    <Project Path="src/Converio.App/Converio.App.csproj" />
+    <Project Path="src/Converio.Cli/Converio.Cli.csproj" />
+    <Project Path="src/Converio.Setup/Converio.Setup.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Converio.Core.Tests/Converio.Core.Tests.csproj" />
+    <Project Path="tests/Converio.Engines.Tests/Converio.Engines.Tests.csproj" />
+    <Project Path="tests/Converio.App.Tests/Converio.App.Tests.csproj" />
+    <Project Path="tests/Converio.Cli.Tests/Converio.Cli.Tests.csproj" />
+    <Project Path="tests/Converio.Platform.Tests/Converio.Platform.Tests.csproj" />
+    <Project Path="tests/Converio.Setup.Tests/Converio.Setup.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path=".editorconfig" />
+  </Folder>
+</Solution>

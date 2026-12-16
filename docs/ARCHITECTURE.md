@@ -700,7 +700,7 @@ two). The pieces:
 
 The `<!-- update -->` lines of CHANGELOG.md are the other half: the update card shows them for a version that isn't
 installed yet; the slides introduce the installed one. The demo animations are rendered by
-`tests/Filee.App.Tests/WhatsNewMedia.cs` from the real windows (see CONTRIBUTING.md, "Releasing").
+`tests/Converio.App.Tests/WhatsNewMedia.cs` from the real windows (see CONTRIBUTING.md, "Releasing").
 
 The update card (`UpdateNoticeWindow`, on `UpdateService.UpdateFound`) and the engine update card go through
 `QuietNotices`, because they answer nothing the user did: it asks `IPlatformServices.IsUserBusy` once, when the card is
@@ -835,14 +835,14 @@ applied by `WindowsPlatformServices.SetContextMenu` at start-up and whenever set
   be read (another file manager), they are collected for 350 ms and later ones join the open donut
   (`RadialController.TryAddFiles`); once a conversion took its files, later ones get a donut of their own.
 - **Windows 11 top-level entry** (optional): an `IExplorerCommand` in `FileeExplorerMenu.dll`
-  (`src/Filee.ExplorerMenu`, plain C, no C runtime) declared by the sparse package `FileeExplorerMenu.msix`
+  (`src/Converio.ExplorerMenu`, plain C, no C runtime) declared by the sparse package `FileeExplorerMenu.msix`
   (`ExplorerMenuPackage.CreateManifest`: `desktop4:FileExplorerContextMenus`, `desktop5:ItemType Type="*"`,
   `com:SurrogateServer`, `uap10:AllowExternalContent`, `AppListEntry="none"`). Both files ship next to Filee.exe and the
   package's external location is the install folder (`C:\Program Files\Filee` by default).
   - The package is **unsigned** (publisher contains `OID.2.25.311729368913984317654407730594956997722=1`; Filee has no
     code-signing certificate). Windows only registers an unsigned package with executable content **with
     administrator rights** (it installs it for all users); a per-user attempt fails with 0x80073D2B "an unsigned
-    package cannot include Executable activations". Setup (`src/Filee.Setup`) has those rights anyway and
+    package cannot include Executable activations". Setup (`src/Converio.Setup`) has those rights anyway and
     registers it on Windows 11 x64 while its option is ticked. Later the General page offers "Add to the main menu",
     which runs `Add-AppxPackage -Path … -ExternalLocation … -AllowUnsigned` in Windows PowerShell through one UAC
     prompt (`ExplorerMenuRegistration`). A signed package would register per user without a prompt.
@@ -875,7 +875,7 @@ the entry up for new menus; if not, restart Explorer. To remove it by hand:
 
 ## Windows installer
 
-`Filee-<version>-win-Setup.exe` is Filee's own installer, `src/Filee.Setup` (it replaced the Inno Setup script of
+`Filee-<version>-win-Setup.exe` is Filee's own installer, `src/Converio.Setup` (it replaced the Inno Setup script of
 1.x). It is an Avalonia program with the app's look and translations: it links `Styles/Soft.axaml` (which therefore
 styles only Avalonia's own controls; Filee's controls are in `Controls.axaml`), `SoftPalette` (accent, radii, font
 order), `AppLanguages` and `Assets/i18n/*.json` (Setup's texts are the `installer.*` keys). To stay small it uses

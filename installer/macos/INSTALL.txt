@@ -10,7 +10,7 @@ After verifying the download's source and checksum, remove quarantine from the
 extracted app in Terminal before launching it:
     xattr -dr com.apple.quarantine /path/to/Converio.app
 Keep filee.portable beside Converio.app. Do not run portable mode from the read-only .dmg.
-Run ./install.sh to copy Converio.app to ~/Applications and add ~/.local/bin/filee.
+Run ./install.sh to copy Converio.app to ~/Applications and add ~/.local/bin/converio.
 From the .dmg, drag Converio.app onto Applications instead (no filee command then).
 You can also move Converio.app into Applications manually. Keep its location stable
 so Accessibility and Finder Automation permissions continue to identify it.

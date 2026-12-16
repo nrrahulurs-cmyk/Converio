@@ -1,0 +1,33 @@
+<!--
+  Filee.Cli: the "filee" command line. Converts files and watches folders without the tray app, with the same
+  engines, presets and settings. Published next to Filee.exe as filee-cli.exe (one runtime for both); the installer
+  puts a "filee" shim on PATH (cli\filee.cmd).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>converio-cli</AssemblyName>
+    <RootNamespace>Filee.Cli</RootNamespace>
+    <ApplicationIcon>..\Converio.App\Assets\Icons\filee.ico</ApplicationIcon>
+    <!-- The Recycle Bin is IFileOperation, a COM interface (Filee.Platform.Windows). -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Converio.Core\Converio.Core.csproj" />
+    <ProjectReference Include="..\Converio.Engines\Converio.Engines.csproj" />
+    <!-- "Replace the original" moves originals to the Recycle Bin / Trash (MoveToTrash), as the app does. -->
+    <ProjectReference Include="..\Converio.Platform.Windows\Converio.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Converio.Platform.Linux\Converio.Platform.Linux.csproj" />
+    <ProjectReference Include="..\Converio.Platform.MacOS\Converio.Platform.MacOS.csproj" />
+  </ItemGroup>
+
+  <!-- Error messages and built-in preset names, in English (the app's translation file). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\Converio.App\Assets\i18n\en.json" LogicalName="Filee.Cli.en.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Converio.Cli.Tests" />
+  </ItemGroup>
+</Project>

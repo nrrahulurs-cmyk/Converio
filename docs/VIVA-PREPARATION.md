@@ -47,7 +47,7 @@
 ---
 
 ## 3. 5-Minute Live Demo Script
-1. **Show Running `Converio.app`:** Open from `~/Applications/Converio.app` → navigate to **Settings → Engines** (point out **Converio Java 21 Engine** Available + LibreOffice/FFmpeg/Pandoc/ExifTool/Tesseract) and **About** (Converio branding, MIT attribution, disabled updates, zero upstream GitHub/Sponsor clutter).
+1. **Show Running `Converio.app`:** Open from `/Applications/Converio.app` → navigate to **Settings → Engines** (point out **Converio Java 21 Engine** Available + LibreOffice/FFmpeg/Pandoc/ExifTool/Tesseract) and **About** (Converio branding, MIT attribution, disabled updates, zero upstream GitHub/Sponsor clutter).
 2. **Radial Menu Demo:** Drag/drop a `.png` and a `.json` onto the Home drop zone (or right-click a PDF in Finder → **Services → Convert with Converio**), pick `JPG` / `YAML` / `PNG` slices, and watch the live progress ring complete.
 3. **Standalone Java JAR & Protocol Demo:**
    ```sh

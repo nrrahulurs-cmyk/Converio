@@ -88,13 +88,13 @@ elseif (-not $PublishDir) {
         $native = @("-p:UnhwpNativeLibrary=$(Join-Path $natives 'unhwp\unhwp.dll')")
     }
     Invoke-Checked 'dotnet publish' {
-        dotnet publish (Join-Path $root 'src\Filee.App\Filee.App.csproj') -c Release -r $Runtime --self-contained `
+        dotnet publish (Join-Path $root 'src\Converio.App\Converio.App.csproj') -c Release -r $Runtime --self-contained `
             "-p:Version=$Version" -p:PublishReadyToRun=true -p:FileeRelease=true @native -o $PublishDir
     }
     # The command line, in the same folder so it shares the runtime and the engines (filee-cli.exe). Its name can't
     # be filee.exe next to Filee.exe, so the "filee" command is cli\filee.cmd, which Setup can put on PATH.
     Invoke-Checked 'dotnet publish (cli)' {
-        dotnet publish (Join-Path $root 'src\Filee.Cli\Filee.Cli.csproj') -c Release -r $Runtime --self-contained `
+        dotnet publish (Join-Path $root 'src\Converio.Cli\Converio.Cli.csproj') -c Release -r $Runtime --self-contained `
             "-p:Version=$Version" -p:PublishReadyToRun=true -p:FileeRelease=true @native -o $PublishDir
     }
     # Native debug symbols from NuGet packages (libSkiaSharp.pdb, libHarfBuzzSharp.pdb: ~105 MB) are useless to users.
@@ -132,7 +132,7 @@ if (-not $SetupProgram) {
     $setupFolder = Join-Path $cache 'setup'
     Remove-Item $setupFolder -Recurse -Force -ErrorAction SilentlyContinue
     Invoke-Checked 'dotnet publish (setup)' {
-        dotnet publish (Join-Path $root 'src\Filee.Setup\Filee.Setup.csproj') -c Release -r $Runtime -p:FileeSetupPublish=true `
+        dotnet publish (Join-Path $root 'src\Converio.Setup\Converio.Setup.csproj') -c Release -r $Runtime -p:FileeSetupPublish=true `
             "-p:Version=$Version" -o $setupFolder
     }
     $SetupProgram = Join-Path $setupFolder 'Filee.Setup.exe'

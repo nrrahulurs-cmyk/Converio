@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Reproducible macOS (arm64) packager and OS integrator for Converio (Java 21 LTS + .NET 10 hybrid).
 # Packages:
-#   - Self-contained .NET 10 osx-arm64 Filee (Desktop) + filee-cli
+#   - Self-contained .NET 10 osx-arm64 Converio (Desktop) + converio-cli
 #   - Shaded Java 21 converio-engine.jar + converio-planner.jar
 #   - Trimmed, compatible Java 21 LTS runtime via jlink (engines/java/runtime)
 #   - Bundled native engines (rhwp, 7zip), macOS .icns icon, localized Finder Services, LaunchAgent, CLI symlinks.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_BUNDLE="${CONVERIO_APP_BUNDLE:-$HOME/Applications/Converio.app}"
+APP_BUNDLE="${CONVERIO_APP_BUNDLE:-/Applications/Converio.app}"
 VERSION="${CONVERIO_VERSION:-2.7.0}"
 RID="${CONVERIO_RID:-osx-arm64}"
 
@@ -41,9 +41,9 @@ MACOS_DIR="$BUNDLE_TMP/Contents/MacOS"
 RES_DIR="$BUNDLE_TMP/Contents/Resources"
 mkdir -p "$MACOS_DIR/engines/java" "$RES_DIR"
 
-dotnet publish "$REPO_ROOT/src/Filee.App/Filee.App.csproj" -c Release -r "$RID" --self-contained true \
+dotnet publish "$REPO_ROOT/src/Converio.App/Converio.App.csproj" -c Release -r "$RID" --self-contained true \
   -p:PublishSingleFile=false -p:DebugType=none -p:DebugSymbols=false -o "$MACOS_DIR" --nologo -v minimal
-dotnet publish "$REPO_ROOT/src/Filee.Cli/Filee.Cli.csproj" -c Release -r "$RID" --self-contained true \
+dotnet publish "$REPO_ROOT/src/Converio.Cli/Converio.Cli.csproj" -c Release -r "$RID" --self-contained true \
   -p:PublishSingleFile=false -p:DebugType=none -p:DebugSymbols=false -o "$MACOS_DIR" --nologo -v minimal
 
 echo "=== 4. Package Java 21 JARs, Trimmed Runtime, and Bundled Native Engines ==="
@@ -54,15 +54,15 @@ if [ -d "$REPO_ROOT/engines/rhwp" ]; then cp -R "$REPO_ROOT/engines/rhwp" "$MACO
 if [ -d "$REPO_ROOT/engines/7zip" ]; then cp -R "$REPO_ROOT/engines/7zip" "$MACOS_DIR/engines/"; fi
 
 echo "=== 5. Generate macOS Icon, Localized Finder Resources & Info.plist ==="
-ICONSET="$STAGE/filee.iconset"
+ICONSET="$STAGE/converio.iconset"
 mkdir -p "$ICONSET"
-SRC_PNG="$REPO_ROOT/src/Filee.App/Assets/Icons/filee.png"
+SRC_PNG="$REPO_ROOT/src/Converio.App/Assets/Icons/filee.png"
 for sz in 16 32 128 256 512; do
   sips -z "$sz" "$sz" "$SRC_PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
   sz2=$((sz * 2))
   sips -z "$sz2" "$sz2" "$SRC_PNG" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONSET" -o "$RES_DIR/filee.icns"
+iconutil -c icns "$ICONSET" -o "$RES_DIR/converio.icns"
 cp -R "$REPO_ROOT/installer/macos/"*.lproj "$RES_DIR/"
 
 sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUNDLE_VERSION__/$VERSION/g" \
@@ -72,7 +72,8 @@ sed -e "s/__VERSION__/$VERSION/g" -e "s/__BUNDLE_VERSION__/$VERSION/g" \
 /usr/libexec/PlistBuddy -c "Add :LSEnvironment:CONVERIO_JAVA_PLANNER string 1" "$BUNDLE_TMP/Contents/Info.plist"
 
 echo "=== 6. Install $APP_BUNDLE, Sign, and Register macOS Integrations ==="
-pkill -f "Converio\.app/Contents/MacOS/Filee" 2>/dev/null || true
+pkill -f "Converio\.app/Contents/MacOS/(Converio|Filee)" 2>/dev/null || true
+rm -rf "$HOME/Applications/Converio.app" 2>/dev/null || true
 sleep 0.5
 mkdir -p "$(dirname "$APP_BUNDLE")" "$HOME/.local/bin" "$HOME/Library/LaunchAgents"
 rm -rf "$APP_BUNDLE"
@@ -99,7 +100,7 @@ cat > "$HOME/.local/bin/converio" <<EOF
 #!/bin/sh
 export PATH="/opt/homebrew/bin:\$PATH"
 export CONVERIO_JAVA_PLANNER="\${CONVERIO_JAVA_PLANNER:-1}"
-exec "$APP_BUNDLE/Contents/MacOS/filee-cli" "\$@"
+exec "$APP_BUNDLE/Contents/MacOS/converio-cli" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/converio"
 ln -sf "$HOME/.local/bin/converio" "$HOME/.local/bin/filee"
@@ -117,7 +118,7 @@ cat > "$HOME/Library/LaunchAgents/com.converio.app.plist" <<EOF
   </array>
   <key>ProgramArguments</key>
   <array>
-    <string>$APP_BUNDLE/Contents/MacOS/Filee</string>
+    <string>$APP_BUNDLE/Contents/MacOS/Converio</string>
     <string>--background</string>
   </array>
   <key>EnvironmentVariables</key>
@@ -142,7 +143,7 @@ TEST_DIR="$STAGE/standalone-smoke"
 mkdir -p "$TEST_DIR/out"
 printf '[{"project":"Converio","runtime":"bundled-jlink-java-21"}]\n' > "$TEST_DIR/in.json"
 env -i HOME="$HOME" PATH="/usr/bin:/bin" CONVERIO_JAVA_PLANNER=strict CONVERIO_JAVA_ENGINE=strict \
-  "$APP_BUNDLE/Contents/MacOS/filee-cli" convert "$TEST_DIR/in.json" --to yaml -o "$TEST_DIR/out"
+  "$APP_BUNDLE/Contents/MacOS/converio-cli" convert "$TEST_DIR/in.json" --to yaml -o "$TEST_DIR/out"
 grep -q "bundled-jlink-java-21" "$TEST_DIR/out/in.yaml"
 echo "PASS: Bundled jlink Java 21 runtime + self-contained .NET 10 verified with empty host PATH and no JAVA_HOME!"
 

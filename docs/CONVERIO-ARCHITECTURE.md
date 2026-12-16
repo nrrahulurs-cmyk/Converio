@@ -77,7 +77,7 @@ graph TD
 
 ## 3. Complete Conversion Lifecycle
 
-Both `AppHost` (`src/Filee.App/Services/AppHost.cs`) and `CliHost` (`src/Filee.Cli/CliHost.cs`) construct the same core runtime pipeline: `UserDataStore` → `EngineEnvironment` → `EngineRegistry.CreateAll` → `ConverterCatalog` → `JobQueue`.
+Both `AppHost` (`src/Converio.App/Services/AppHost.cs`) and `CliHost` (`src/Converio.Cli/CliHost.cs`) construct the same core runtime pipeline: `UserDataStore` → `EngineEnvironment` → `EngineRegistry.CreateAll` → `ConverterCatalog` → `JobQueue`.
 
 ```mermaid
 sequenceDiagram
@@ -193,14 +193,14 @@ All OS-specific capabilities live behind `Filee.Core.Platform.IPlatformServices`
 
 ### 8.1 Architectural Seam (`Filee.Core`)
 
-1. **`IRoutePlanBackend` (`src/Filee.Core/Conversion/IRoutePlanBackend.cs`):**
+1. **`IRoutePlanBackend` (`src/Converio.Core/Conversion/IRoutePlanBackend.cs`):**
    - Pure DTO contract: `RouteGraphSnapshot`, `RouteEdgeSpec`, `RoutePlanQuery`, `RoutePlanThroughQuery`, `RoutePlanResult`, `RoutePlanStepResult`.
    - Each edge carries `ConverterIndex` (exact index into the caller's converter list) plus `ConverterId`, guaranteeing exact `IConverter` reference preservation upon result rehydration.
-2. **`RoutePlanner` (`src/Filee.Core/Conversion/RoutePlanner.cs`):**
+2. **`RoutePlanner` (`src/Converio.Core/Conversion/RoutePlanner.cs`):**
    - Backward-compatible constructor: `RoutePlanner(IEnumerable<IConverter> converters, Func<IConverter, int>? priorityPenalty = null, IRoutePlanBackend? backend = null)`.
    - When `backend` is null, checks `RoutePlannerBackendRegistry.Default` (configured automatically when `CONVERIO_JAVA_PLANNER=1` or `strict` is set in the environment).
    - Default behavior with env var unset remains 100% in-process C# (zero latency overhead, zero impact on upstream tests).
-3. **`JavaRoutePlanBackend` (`src/Filee.Core/Conversion/JavaRoutePlanBackend.cs`):**
+3. **`JavaRoutePlanBackend` (`src/Converio.Core/Conversion/JavaRoutePlanBackend.cs`):**
    - Manages a persistent warm Java 21 child process (`java -jar converio-planner.jar --stdio`) using `System.Diagnostics.Process` stdin/stdout (**zero `System.Net.*` usage**).
    - **Graph Snapshot Caching:** Computes a stable SHA-256 `graphId` per `RouteGraphSnapshot` and uploads the edge table once via `loadGraph`, so subsequent `plan` / `planThrough` queries transmit only ~150-byte JSON lines (<1 ms round-trip once warm).
    - Supports `strict` mode (`CONVERIO_JAVA_PLANNER=strict`, throws on IPC error for CI/verification) and resilient mode (`CONVERIO_JAVA_PLANNER=1`, logs and falls back to in-process if Java/JAR is unavailable).

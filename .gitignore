@@ -28,8 +28,8 @@ Thumbs.db
 .DS_Store
 
 # Fonts are downloaded by build/fetch-fonts.ps1
-src/Filee.App/Assets/Fonts/*.ttf
-src/Filee.App/Assets/Fonts/*.otf
+src/Converio.App/Assets/Fonts/*.ttf
+src/Converio.App/Assets/Fonts/*.otf
 
 # Java / Maven build output (Converio hybrid planner)
 java/*/target/

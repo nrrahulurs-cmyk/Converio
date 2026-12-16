@@ -62,7 +62,7 @@ graph LR
 ### 2. Package & Install Self-Contained macOS `Converio.app` (with Bundled Java 21 `jlink` Runtime)
 ```sh
 ./build/package-macos-converio.sh
-open -a ~/Applications/Converio.app
+open -a /Applications/Converio.app
 ```
 
 ### 3. Convert Files from CLI or Radial Menu

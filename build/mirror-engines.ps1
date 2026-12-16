@@ -33,7 +33,7 @@ $bucket = 'filee-downloads'
 $root = 'https://dl.filee.sh/engines/'
 $wrangler = 'wrangler@4.143.1'
 
-$json = Get-Content (Join-Path $PSScriptRoot '..\src\Filee.Engines\Infrastructure\engines.json') -Raw | ConvertFrom-Json
+$json = Get-Content (Join-Path $PSScriptRoot '..\src\Converio.Engines\Infrastructure\engines.json') -Raw | ConvertFrom-Json
 $downloads = [ordered]@{}
 function Add-Components($components, [string]$runtime) {
     foreach ($property in $components.PSObject.Properties) {

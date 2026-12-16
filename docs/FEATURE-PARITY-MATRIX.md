@@ -19,7 +19,7 @@ Converio is a clean, academic-ready **Java 21 LTS + .NET 10 (C#)** hybrid fork o
 | **Audio & Video Media** (`MP4`, `MKV`, `WAV`, `MP3`, `GIF` clip, frame extraction) | `FFmpeg` | Preserved & verified (`WAV → MP3`, `MP4 → GIF / PNG`) | Preserved C# + System `FFmpeg` | **100% Parity** |
 | **OCR & Metadata** | `Tesseract`, Apple Vision, `ExifTool` | Preserved (`Tesseract 5.5.5`, `ExifTool 13.68` active) | Preserved C# + System | **100% Parity** |
 | **Offline / Zero-Network Security Invariant** | IL-walking `CleanNoNetworkTests` forbids `System.Net.*` in `Filee.Core` & `Filee.Engines` | Strictly preserved via local stdin/stdout NDJSON IPC (zero sockets/HTTP) | Hybrid C# + Java 21 | **100% Preserved** |
-| **macOS OS Integration** | `.app` bundle, Finder `NSServices`, `LaunchAgent`, CLI | Self-contained `~/Applications/Converio.app` (`342 MB`) bundling **both** `.NET 10` AND a custom `47 MB` `jlink` **Java 21 LTS runtime** (`Contents/Resources/java-runtime`), Finder `Convert with Converio`, `LaunchAgent`, and `converio` CLI on `PATH` | Native macOS + `jlink` | **Verified** |
+| **macOS OS Integration** | `.app` bundle, Finder `NSServices`, `LaunchAgent`, CLI | Self-contained `/Applications/Converio.app` (`342 MB`) bundling **both** `.NET 10` AND a custom `47 MB` `jlink` **Java 21 LTS runtime** (`Contents/Resources/java-runtime`), Finder `Convert with Converio`, `LaunchAgent`, and `converio` CLI on `PATH` | Native macOS + `jlink` | **Verified** |
 | **Upstream Auto-Updates** | Downloads/overwrites from `KnifeLemon/Filee` releases | **Safely Disabled** (`ConverioDisableUpstreamUpdates=true`, `CheckForUpdates=false`) so upstream Filee releases cannot overwrite Converio | Converio Safeguard | **Verified** |
 
 ---
@@ -30,10 +30,10 @@ Converio is a clean, academic-ready **Java 21 LTS + .NET 10 (C#)** hybrid fork o
   - `java/pom.xml` (Maven multi-module reactor)
   - `java/converio-planner/` (Java 21 route planning engine, LRU graph cache, NDJSON stdio server, JUnit 5 tests)
   - `java/converio-engine/` (modular Java 21 ImageIO + Jackson conversion engine, Strategy/Factory/Template Method/Registry patterns, `HashMap`/`HashSet` + `ReentrantReadWriteLock` registry, `StructuredDataTreeProcessor` recursion, `BoundedConversionExecutor` `ArrayBlockingQueue`/`Semaphore`/`ConcurrentHashMap`/`ConcurrentLinkedDeque`, streaming NDJSON protocol v1, 25 JUnit 5 tests)
-  - `src/Filee.Core/Conversion/IRoutePlanBackend.cs` & `JavaRoutePlanBackend.cs`
-  - `src/Filee.Engines/Java/JavaEngineConverter.cs` (async pooled subprocess bridge, streaming progress, cancellation, timeouts, structured errors, bundled `jlink` runtime discovery, transparent C# fallback)
+  - `src/Converio.Core/Conversion/IRoutePlanBackend.cs` & `JavaRoutePlanBackend.cs`
+  - `src/Converio.Engines/Java/JavaEngineConverter.cs` (async pooled subprocess bridge, streaming progress, cancellation, timeouts, structured errors, bundled `jlink` runtime discovery, transparent C# fallback)
   - `build/package-macos-converio.sh` & `build/verify-converio-hybrid.sh`
-  - `tests/Filee.Core.Tests/HybridJavaPlannerTests.cs`, `tests/Filee.Engines.Tests/HybridJavaEngineGraphParityTests.cs`, `tests/Filee.Engines.Tests/JavaEngineConverterTests.cs`, `tests/Filee.App.Tests/ConverioRebrandAndUpdaterTests.cs`
+  - `tests/Converio.Core.Tests/HybridJavaPlannerTests.cs`, `tests/Converio.Engines.Tests/HybridJavaEngineGraphParityTests.cs`, `tests/Converio.Engines.Tests/JavaEngineConverterTests.cs`, `tests/Converio.App.Tests/ConverioRebrandAndUpdaterTests.cs`
   - Complete academic documentation in `docs/`.
 - **Preserved Upstream Attribution:**
   - Original Filee application, Avalonia UI, 50 C#/native engine adapters, platform integrations, `LICENSE` (MIT — Copyright (c) 2026 Myeonggu Kim / KnifeLemon and contributors), and `THIRD-PARTY-NOTICES.md` remain preserved and credited.

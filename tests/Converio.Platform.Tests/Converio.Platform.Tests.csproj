@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+      <RootNamespace>Filee.Platform.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Converio.Platform.Linux\Converio.Platform.Linux.csproj" />
+    <ProjectReference Include="..\..\src\Converio.Platform.MacOS\Converio.Platform.MacOS.csproj" />
+    <ProjectReference Include="..\..\src\Converio.Platform.Windows\Converio.Platform.Windows.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

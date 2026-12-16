@@ -1,5 +1,5 @@
 // Makes Filee-<version>-win-Setup.exe: appends the published app (an LZMA payload with a SHA-256 manifest, see
-// src/Filee.Setup/Payload/SetupPayload.cs) to the published Setup program. The engines Setup offers on a fresh install
+// src/Converio.Setup/Payload/SetupPayload.cs) to the published Setup program. The engines Setup offers on a fresh install
 // come from EngineDownloads (engines.json), so Setup offers exactly what Settings → Engines offers.
 // Run by build/build-installer.ps1:
 //   dotnet run build/tools/make-setup.cs -- <Filee.Setup.exe> <publish folder> <version> <output .exe> [--fast] [--runtime=win-arm64]
@@ -7,8 +7,8 @@
 // --runtime is the build the payload is (win-x64 by default): build/sign-release.ps1 packs the ARM64 Setup on an x64 PC,
 // and it offers the engines of the ARM64 app. Both download the win-x64 engines on Windows 11 (EngineDownloads), so
 // only the package list differs.
-#:project ../../src/Filee.Setup/Filee.Setup.csproj
-#:project ../../src/Filee.Engines/Filee.Engines.csproj
+#:project ../../src/Converio.Setup/Converio.Setup.csproj
+#:project ../../src/Converio.Engines/Converio.Engines.csproj
 #:property PublishAot=false
 
 using System.Diagnostics;

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Filee.Platform.Linux</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Converio.Core\Converio.Core.csproj" />
+    <InternalsVisibleTo Include="Converio.Platform.Tests" />
+  </ItemGroup>
+</Project>
