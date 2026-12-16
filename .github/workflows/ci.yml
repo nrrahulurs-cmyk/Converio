@@ -88,7 +88,7 @@ jobs:
             code=true
             if [ "$macos" = true ]; then continue; fi
             case "$f" in
-              .github/workflows/*|build/*|installer/macos/*|*MacOS*|*.csproj|*.props|*.targets|*.slnx|global.json|src/Filee.Engines/Infrastructure/engines.json)
+              .github/workflows/*|build/*|installer/macos/*|*MacOS*|*.csproj|*.props|*.targets|*.slnx|global.json|src/Converio.Engines/Infrastructure/engines.json)
                 macos=true ;;
               *.cs|*.axaml)
                 # Shared code with a macOS branch. A deleted file has no content and only counts by its name.
@@ -166,7 +166,7 @@ jobs:
       - name: Fetch ExifTool
         run: |
           set -euo pipefail
-          read -r url sha256 < <(jq -r '.platforms."linux-x64".components.exiftool | "\(.url) \(.sha256)"' src/Filee.Engines/Infrastructure/engines.json)
+          read -r url sha256 < <(jq -r '.platforms."linux-x64".components.exiftool | "\(.url) \(.sha256)"' src/Converio.Engines/Infrastructure/engines.json)
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/exiftool.tar.gz" "$url"
           echo "$sha256  $RUNNER_TEMP/exiftool.tar.gz" | sha256sum --check
           mkdir "$RUNNER_TEMP/exiftool"
@@ -176,14 +176,14 @@ jobs:
           echo "$RUNNER_TEMP/exiftool" >> "$GITHUB_PATH"
 
       - name: Test
-        run: dotnet test tests/Filee.Engines.Tests -c Release --filter "FullyQualifiedName~MetadataTests"
+        run: dotnet test tests/Converio.Engines.Tests -c Release --filter "FullyQualifiedName~MetadataTests"
 
       # Exact seeks (#1205): every frame of numbered MP4, MPEG-TS, MPEG-PS and open-GOP HEVC videos, and clips, playback
       # and Live Photos from MPEG-TS. FILEE_TEST_FFMPEG=required makes a missing FFmpeg fail them instead of skipping.
       - name: Test exact seeks
         env:
           FILEE_TEST_FFMPEG: required
-        run: dotnet test tests/Filee.Engines.Tests -c Release --no-build --filter "FullyQualifiedName~ExactSeekTests"
+        run: dotnet test tests/Converio.Engines.Tests -c Release --no-build --filter "FullyQualifiedName~ExactSeekTests"
 
       # Again with the FFmpeg Filee installs (engines.json), which it finds in engines/ before the system's: FFmpeg's
       # seeking and timing differ between versions, and Ubuntu's is 6.1. FILEE_TEST_FFMPEG_FOLDER fails the tests if
@@ -194,10 +194,10 @@ jobs:
           FILEE_TEST_FFMPEG_FOLDER: ${{ github.workspace }}/engines/ffmpeg
         run: |
           set -euo pipefail
-          read -r url sha256 < <(jq -r '.platforms."linux-x64".components.ffmpeg | "\(.url) \(.sha256)"' src/Filee.Engines/Infrastructure/engines.json)
+          read -r url sha256 < <(jq -r '.platforms."linux-x64".components.ffmpeg | "\(.url) \(.sha256)"' src/Converio.Engines/Infrastructure/engines.json)
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.tar.xz" "$url"
           echo "$sha256  $RUNNER_TEMP/ffmpeg.tar.xz" | sha256sum --check
           mkdir -p engines/ffmpeg
           tar -xJf "$RUNNER_TEMP/ffmpeg.tar.xz" -C engines/ffmpeg --strip-components=1
           engines/ffmpeg/bin/ffmpeg -hide_banner -version | sed -n 1p
-          dotnet test tests/Filee.Engines.Tests -c Release --no-build --filter "FullyQualifiedName~ExactSeekTests"
+          dotnet test tests/Converio.Engines.Tests -c Release --no-build --filter "FullyQualifiedName~ExactSeekTests"

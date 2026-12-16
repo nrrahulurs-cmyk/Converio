@@ -165,7 +165,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/.cache/portable-downloads
-          key: portable-engines-${{ matrix.rid }}-${{ hashFiles('src/Filee.Engines/Infrastructure/engines.json') }}
+          key: portable-engines-${{ matrix.rid }}-${{ hashFiles('src/Converio.Engines/Infrastructure/engines.json') }}
 
       # "Re-run failed jobs" restarts this job from the top, and the build and tests below take close to an hour. A re-run
       # keeps the run id, a new commit gets a new one: a marker saved under the run id after the tests passed is found
@@ -186,7 +186,7 @@ jobs:
           if ('${{ matrix.rid }}' -eq 'linux-arm64') {
             $native = @("-p:UnhwpNativeLibrary=$(Join-Path $env:RUNNER_TEMP 'linux-native/unhwp/libunhwp.so')")
           }
-          dotnet build Filee.slnx -c Release @native
+          dotnet build Converio.slnx -c Release @native
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Magick.NET 15 has no ImageMagick library for Intel Macs: the one the package gets goes next to each build.
           if ('${{ matrix.rid }}' -eq 'osx-x64') {
@@ -194,12 +194,12 @@ jobs:
               Where-Object { $_.DirectoryName -match '[\\/]bin[\\/]Release[\\/]' } | ForEach-Object DirectoryName | Sort-Object -Unique
             ./build/fetch-magick-native.ps1 -Runtime osx-x64 -Destination $builds
           }
-          $projects = @('Filee.Core.Tests', 'Filee.Platform.Tests', 'Filee.Engines.Tests', 'Filee.Cli.Tests', 'Filee.App.Tests')
+          $projects = @('Converio.Core.Tests', 'Converio.Platform.Tests', 'Converio.Engines.Tests', 'Converio.Cli.Tests', 'Converio.App.Tests')
           foreach ($project in $projects) {
             $testArguments = @('test', "tests/$project/$project.csproj", '--no-build', '-c', 'Release', '--logger', 'trx', '--results-directory', "TestResults/${{ matrix.rid }}",
               '--filter', 'FullyQualifiedName!=Filee.App.Tests.ExplorerMenuTests.Every_native_import_exists_in_the_dll_it_names&FullyQualifiedName!=Filee.App.Tests.ExplorerMenuTests.Reading_the_registered_package_never_throws')
             # As on Windows, capture the running UI test and a dump if it stalls. A job timeout alone loses both.
-            if ($project -eq 'Filee.App.Tests') {
+            if ($project -eq 'Converio.App.Tests') {
               $testArguments += @('--blame-crash', '--blame-hang-timeout', '5m', '--logger', 'console;verbosity=normal')
             }
             if ($IsLinux) {
@@ -273,7 +273,7 @@ jobs:
           name: unix-test-results-${{ matrix.rid }}
           path: |
             TestResults/${{ matrix.rid }}/
-            tests/Filee.App.Tests/bin/Release/net10.0/screenshots/
+            tests/Converio.App.Tests/bin/Release/net10.0/screenshots/
             ${{ runner.temp }}/filee-startup.log
             ${{ runner.temp }}/filee-screens/
           if-no-files-found: ignore

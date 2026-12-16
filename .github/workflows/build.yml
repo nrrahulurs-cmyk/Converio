@@ -22,10 +22,10 @@ jobs:
           global-json-file: global.json
 
       - name: Restore
-        run: dotnet restore Filee.slnx
+        run: dotnet restore Converio.slnx
 
       - name: Check formatting
-        run: dotnet format Filee.slnx --verify-no-changes --no-restore --severity warn
+        run: dotnet format Converio.slnx --verify-no-changes --no-restore --severity warn
 
       # The release embeds the Noto fonts, so the tests run with them here too: the headless UI tests load them.
       - name: Fonts
@@ -33,7 +33,7 @@ jobs:
         run: ./build/fetch-fonts.ps1
 
       - name: Build
-        run: dotnet build Filee.slnx --no-restore -c Release
+        run: dotnet build Converio.slnx --no-restore -c Release
 
       # Windows 11 Explorer menu (native DLL + unsigned sparse package); its tests load the DLL in-process.
       # The toolchain (~100 MB) is saved right after it is downloaded, even if a later step fails, so it is
@@ -76,20 +76,20 @@ jobs:
       # names the test that was running and leaves a dump in TestResults.
       - name: Test UI on its own
         if: steps.tests-done.outputs.cache-hit != 'true'
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
 
       # These switch the language for each of their 400 cases. In one process with the rest, every switch also reaches
       # what the tests before them left open: 45 minutes instead of one, and the job ran into its time limit.
       - name: Test UI, the donut's center text
         if: steps.tests-done.outputs.cache-hit != 'true'
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
 
       # FILEE_TEST_EXIFTOOL: the metadata tests write real files, and fail rather than skip if it isn't there.
       - name: Test
         if: steps.tests-done.outputs.cache-hit != 'true'
         env:
           FILEE_TEST_EXIFTOOL: ${{ github.workspace }}\engines\exiftool\exiftool.exe
-        run: dotnet test Filee.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
+        run: dotnet test Converio.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
 
       - name: Remember that the tests passed
         if: steps.tests-done.outputs.cache-hit != 'true'
@@ -102,7 +102,7 @@ jobs:
           path: .tests-passed
           key: windows-tests-passed-${{ github.run_id }}-win-x64
 
-      # Builds Setup (src/Filee.Setup) around a stub app and runs it in a sandbox: install, update and uninstall into a
+      # Builds Setup (src/Converio.Setup) around a stub app and runs it in a sandbox: install, update and uninstall into a
       # scratch folder with a registry file of its own, without administrator rights.
       - name: Check the installer
         shell: pwsh
@@ -122,8 +122,8 @@ jobs:
         with:
           name: ui-screenshots
           path: |
-            tests/Filee.App.Tests/bin/Release/net10.0/screenshots/
-            tests/Filee.Setup.Tests/bin/Release/net10.0/screenshots/
+            tests/Converio.App.Tests/bin/Release/net10.0/screenshots/
+            tests/Converio.Setup.Tests/bin/Release/net10.0/screenshots/
           if-no-files-found: ignore
 
   # Windows on ARM64 (#236), built and tested natively: the Explorer menu DLL, Setup, 7-Zip, rhwp and Unhwp's library
@@ -154,7 +154,7 @@ jobs:
           "ready=$(([string](-not $missing)).ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Restore
-        run: dotnet restore Filee.slnx
+        run: dotnet restore Converio.slnx
 
       - name: Fonts
         run: ./build/fetch-fonts.ps1
@@ -171,7 +171,7 @@ jobs:
         run: |
           $native = @()
           if ('${{ steps.pins.outputs.ready }}' -eq 'true') { $native = @("-p:UnhwpNativeLibrary=$((Resolve-Path engines/unhwp/unhwp.dll).Path)") }
-          dotnet build Filee.slnx --no-restore -c Release @native
+          dotnet build Converio.slnx --no-restore -c Release @native
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # The x64 Zig toolchain the build (win-x64) job saves; it cross-compiles the ARM64 DLL under x64 emulation.
@@ -196,16 +196,16 @@ jobs:
 
       - name: Test UI on its own
         if: steps.tests-done.outputs.cache-hit != 'true'
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
 
       # On their own for the time they take, as above.
       - name: Test UI, the donut's center text
         if: steps.tests-done.outputs.cache-hit != 'true'
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
 
       - name: Test
         if: steps.tests-done.outputs.cache-hit != 'true'
-        run: dotnet test Filee.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
+        run: dotnet test Converio.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
 
       - name: Remember that the tests passed
         if: steps.tests-done.outputs.cache-hit != 'true'

@@ -1,7 +1,7 @@
 # Builds the Windows installer and publishes it to GitHub Releases.
 # Trigger: push a tag like v1.0.0  (git tag v1.0.0 && git push origin v1.0.0)
 #
-# Output (build/build-installer.ps1): Filee-<version>-win-Setup.exe (Filee's own installer, src/Filee.Setup),
+# Output (build/build-installer.ps1): Filee-<version>-win-Setup.exe (Filee's own installer, src/Converio.Setup),
 # Filee-<version>-win-Portable.zip and Filee-<version>-SHA256SUMS.txt for x64, and for Windows on ARM64 (#236), built
 # and tested on an ARM64 runner, Filee-<version>-win-arm64-Setup.exe and -win-arm64-Portable.zip. Their hashes go into
 # the same Filee-<version>-SHA256SUMS.txt (sign-release.ps1): Filee 2.4.0 and older take the last Windows-looking
@@ -104,18 +104,18 @@ jobs:
       # Built first and tested like CI: the UI tests on their own with crash and hang blame (a crash names the
       # running test and leaves a dump in TestResults), then the rest.
       - name: Build
-        run: dotnet build Filee.slnx -c Release
+        run: dotnet build Converio.slnx -c Release
 
       - name: Test UI on its own
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
 
       # These switch the language for each of their 400 cases. In one process with the rest, every switch also reaches
       # what the tests before them left open: 45 minutes instead of one, and the job ran into its time limit.
       - name: Test UI, the donut's center text
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
 
       - name: Test
-        run: dotnet test Filee.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests"
+        run: dotnet test Converio.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests"
 
       - name: Upload test results
         if: failure()
@@ -139,7 +139,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path unsigned | Out-Null
           Move-Item publish/win-x64 unsigned/app
-          Copy-Item build/.cache/setup/Filee.Setup.exe unsigned/
+          Copy-Item build/.cache/setup/Converio.Setup.exe unsigned/
 
       - uses: actions/upload-artifact@v7
         with:
@@ -185,7 +185,7 @@ jobs:
 
       - name: Build
         run: |
-          dotnet build Filee.slnx -c Release "-p:UnhwpNativeLibrary=$((Resolve-Path engines/unhwp/unhwp.dll).Path)"
+          dotnet build Converio.slnx -c Release "-p:UnhwpNativeLibrary=$((Resolve-Path engines/unhwp/unhwp.dll).Path)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # The x64 Zig toolchain CI's build job saves; it cross-compiles the ARM64 DLL under x64 emulation.
@@ -200,14 +200,14 @@ jobs:
         run: ./build/build-explorer-menu.ps1 -Architecture arm64 -Version ${{ steps.version.outputs.value }}
 
       - name: Test UI on its own
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName!~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
 
       # On their own for the time they take, as above.
       - name: Test UI, the donut's center text
-        run: dotnet test tests/Filee.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
+        run: dotnet test tests/Converio.App.Tests --no-build -c Release --filter "FullyQualifiedName~DonutCenterReadabilityTests" --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app-center
 
       - name: Test
-        run: dotnet test Filee.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
+        run: dotnet test Converio.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests" --logger "trx" --results-directory TestResults
 
       # Setup around a stub app, installed, updated and uninstalled in a sandbox: the PC that signs the release is
       # x64 and can't run the ARM64 Setup.
@@ -230,7 +230,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path unsigned | Out-Null
           Move-Item publish/win-arm64 unsigned/app
-          Copy-Item build/.cache/setup/Filee.Setup.exe unsigned/
+          Copy-Item build/.cache/setup/Converio.Setup.exe unsigned/
 
       - uses: actions/upload-artifact@v7
         with:

@@ -14,4 +14,4 @@ documentation:
 translation:
   - changed-files:
       - all-globs-to-all-files:
-          - src/Filee.App/Assets/i18n/**
+          - src/Converio.App/Assets/i18n/**
