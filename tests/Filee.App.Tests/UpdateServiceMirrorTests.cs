@@ -211,7 +211,7 @@ public class UpdateServiceMirrorTests
             var url = request.RequestUri!.ToString();
             lock (Requests)
                 Requests.Add(url);
-            Assert.Contains("Filee", request.Headers.UserAgent.ToString()); // Cloudflare refuses an empty one
+            Assert.Contains("Converio", request.Headers.UserAgent.ToString()); // Cloudflare refuses an empty one
             if (url.StartsWith(GitHub, StringComparison.Ordinal))
             {
                 OnGitHub?.Invoke();

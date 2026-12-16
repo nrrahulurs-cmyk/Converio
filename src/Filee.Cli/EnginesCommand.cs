@@ -241,8 +241,8 @@ internal static class EnginesCommand
         var copy = engines.StatusOf(package);
         if (copy.Status == EngineCopyStatus.OwnCopy)
             return new Result(package.Id, "skipped", copy.FromSystem
-                ? $"{package.Id} uses the copy found at {copy.Folder}; Filee didn't download it."
-                : $"{package.Id} uses your own copy at {copy.Folder}; Filee didn't download it.");
+                ? $"{package.Id} uses the copy found at {copy.Folder}; Converio didn't download it."
+                : $"{package.Id} uses your own copy at {copy.Folder}; Converio didn't download it.");
         if (copy.Status == EngineCopyStatus.NotInstalled)
             return new Result(package.Id, "skipped", $"{package.Id} is not installed.");
         try
@@ -256,7 +256,7 @@ internal static class EnginesCommand
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new Result(package.Id, "failed", $"{package.Id} is in use; close Filee or wait for the conversion to finish.");
+            return new Result(package.Id, "failed", $"{package.Id} is in use; close Converio or wait for the conversion to finish.");
         }
     }
 
@@ -279,7 +279,7 @@ internal static class EnginesCommand
         package.Components.Sum(c => engines.Components[c].Size);
 
     private static string UnavailableReason(EnginePackage package) =>
-        EngineDownloads.UnavailableReason(package) ?? $"No Filee download of {package.Id} is available for {EngineDownloads.RuntimeIdentifier}.";
+        EngineDownloads.UnavailableReason(package) ?? $"No Converio download of {package.Id} is available for {EngineDownloads.RuntimeIdentifier}.";
 
     /// <summary>"297 MB", "1.3 GB", as Settings → Engines shows sizes.</summary>
     private static string Bytes(long bytes) => bytes >= 1_000_000_000

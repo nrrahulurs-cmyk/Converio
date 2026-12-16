@@ -47,7 +47,7 @@ internal static class Help
           filee watch {ExampleFolder("Inbox")} --to pdf --move-originals
           filee engines install pandoc
 
-        Presets and engines are the ones in the Filee app. Exit codes: 0 nothing failed (skipped
+        Presets and engines are the ones in the Converio app. Exit codes: 0 nothing failed (skipped
         files included), 1 some failed or were cancelled, 2 wrong arguments or a missing input, 3 nothing to
         convert.
 
@@ -63,7 +63,7 @@ internal static class Help
         Usage: filee presets [--json]
                filee presets check <folder> [--json] [--quiet]
 
-        Lists the presets saved in Filee (built-in and your own). With --json, prints the same as JSON (for scripts
+        Lists the presets saved in Converio (built-in and your own). With --json, prints the same as JSON (for scripts
         and other programs).
 
         'check' checks a shared preset for the preset gallery: a folder with preset.json (what Settings → General →
@@ -92,14 +92,14 @@ internal static class Help
                filee engines remove <engine> [--json] [--quiet]
 
         Lists the optional engines of Settings → Engines (LibreOffice, Pandoc, FFmpeg, …), or installs or removes
-        one with the same download and checks as the app. 'remove' only removes what Filee downloaded; your own copy
+        one with the same download and checks as the app. 'remove' only removes what Converio downloaded; your own copy
         and one found on this computer are left alone.
 
         Without internet: 'download' saves an engine's files in a folder on a computer with internet, and
         'install --from' installs them from that folder (or from the files downloaded by hand). The files have to be
-        the ones this version of Filee downloads: each is checked against its SHA-256 before anything is installed.
+        the ones this version of Converio downloads: each is checked against its SHA-256 before anything is installed.
 
-        In the JSON of the list, "version" is the version Filee downloads, also for an engine whose status is
+        In the JSON of the list, "version" is the version Converio downloads, also for an engine whose status is
         "owncopy" (your own copy or one found on this computer).
 
         Options:
@@ -114,7 +114,7 @@ internal static class Help
     private const string Convert = """
         Usage: filee convert <files or folders...> (--to <format> | --preset <preset>) [options]
 
-        Files can be wildcards (*.heic). Folders convert the files in them that Filee knows.
+        Files can be wildcards (*.heic). Folders convert the files in them that Converio knows.
 
         Options:
           -t, --to <format>      Target format, e.g. jpg, png, pdf, docx, mp4 (see 'filee formats'); same-audio

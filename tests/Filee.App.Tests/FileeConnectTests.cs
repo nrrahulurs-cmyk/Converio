@@ -163,7 +163,7 @@ public sealed class FileeConnectTests : IDisposable
             var response = await http.GetAsync(service.MobileUrl, TestContext.Current.CancellationToken);
             var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.True(response.IsSuccessStatusCode, $"Failed to fetch {service.MobileUrl}: {response.StatusCode} Body: {body}");
-            Assert.Contains("Filee Connect", body);
+            Assert.Contains("Converio Connect", body);
             Assert.Contains("/app.css", body);
         }
         finally
