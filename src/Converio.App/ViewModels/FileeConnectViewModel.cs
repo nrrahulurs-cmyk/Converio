@@ -164,9 +164,16 @@ public sealed partial class FileeConnectViewModel : ObservableObject, IDisposabl
     public Bitmap? QrBitmap => _connect.QrBitmap;
     public string? MobileUrl => _connect.MobileUrl;
     public string? ManualUrl => _connect.ManualUrl;
-    public Avalonia.Media.IBrush StatusColorBrush => IsMobileConnected
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#22C55E"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#EAB308"));
+    public Avalonia.Media.IBrush StatusColorBrush => ResolveStatusBrush(
+        IsMobileConnected ? "SuccessBrush" : "WarningBrush",
+        IsMobileConnected ? "#236344" : "#805100");
+
+    private static Avalonia.Media.IBrush ResolveStatusBrush(string key, string fallbackHex) =>
+        Avalonia.Application.Current is { } app
+        && Avalonia.Controls.ResourceNodeExtensions.TryFindResource(app, key, app.ActualThemeVariant, out var value)
+        && value is Avalonia.Media.IBrush brush
+            ? brush
+            : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(fallbackHex));
 
     [ObservableProperty] private string _inputText = "";
     [ObservableProperty] private int _selectedTabIndex;

@@ -19,9 +19,9 @@ public sealed class ThemeService(IPlatformServices platform)
     /// <summary>Applies or removes the "material-you" style class on a window.</summary>
     public void ApplyWindowClass(Window window) => window.Classes.Set("material-you", IsMaterialYou);
 
-    /// <summary>Accent swatches offered in the Theme page.</summary>
+    /// <summary>Accent swatches offered in the Theme page (Burnt Orange primary first).</summary>
     public static readonly IReadOnlyList<string> Swatches =
-        ["#7F77DD", "#1D9E75", "#D85A30", "#378ADD", "#D4537E", "#BA7517", "#639922", "#5F5E5A"];
+        ["#A64216", "#236344", "#805100", "#A1252D", "#35648A", "#6D5A9E", "#4A6B38", "#625C55"];
 
     /// <summary>Curated theme preset with coordinated light and dark accent colours.</summary>
     public sealed record ThemePreset(string Key, string LightHex, string DarkHex)
@@ -142,7 +142,9 @@ public sealed class ThemeService(IPlatformServices platform)
                 var lightDict = new ResourceDictionary();
                 var darkDict = new ResourceDictionary();
                 SoftPalette.ApplyAccent(lightDict, lightAccent);
+                SoftPalette.ApplyAccentVariantRoles(lightDict, lightAccent, isDark: false);
                 SoftPalette.ApplyAccent(darkDict, darkAccent);
+                SoftPalette.ApplyAccentVariantRoles(darkDict, darkAccent, isDark: true);
                 ApplyCustomOverrides(lightDict, custom?.Light);
                 ApplyCustomOverrides(darkDict, custom?.Dark);
                 res.ThemeDictionaries[ThemeVariant.Light] = lightDict;
@@ -153,7 +155,16 @@ public sealed class ThemeService(IPlatformServices platform)
             }
             else
             {
-                SoftPalette.ApplyAccent(top, baseColor);
+                var useSoftAxamlVariantRoles = baseColor == SoftPalette.BurntOrange;
+                SoftPalette.ApplyAccent(top, baseColor, includeVariantRoles: !useSoftAxamlVariantRoles);
+                if (useSoftAxamlVariantRoles)
+                {
+                    if (res.ContainsKey("AccentSoftBrush"))
+                        res.Remove("AccentSoftBrush");
+                    if (res.ContainsKey("AccentStrongBrush"))
+                        res.Remove("AccentStrongBrush");
+                }
+
                 ApplyCustom(res, ThemeVariant.Light, custom?.Light);
                 ApplyCustom(res, ThemeVariant.Dark, custom?.Dark);
             }

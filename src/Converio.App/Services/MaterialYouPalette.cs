@@ -174,15 +174,15 @@ public sealed class MaterialYouPalette
             return new MaterialYouPalette
             {
                 Page = HslToRgb(h, Math.Min(sat * 0.18, 0.12), 0.97),
-                Surface = Colors.White,
+                Surface = Color.Parse("#FFFEFA"),
                 SurfaceAlt = HslToRgb(h, Math.Min(sat * 0.22, 0.16), 0.92),
                 SubtleBorder = Color.FromArgb(28, primary.R, primary.G, primary.B),
                 TextPrimary = HslToRgb(h, 0.10, 0.12),
                 TextSecondary = HslToRgb(h, 0.15, 0.38),
-                Danger = Color.Parse("#BA1A1A"),
-                Success = Color.Parse("#1B6D24"),
-                Warning = Color.Parse("#825500"),
-                CardShadow = BoxShadows.Parse("0 1 3 0 #12000000, 0 6 18 0 #0D000000"),
+                Danger = Color.Parse("#A1252D"),
+                Success = Color.Parse("#236344"),
+                Warning = Color.Parse("#805100"),
+                CardShadow = BoxShadows.Parse("0 1 3 0 #12252526, 0 6 18 0 #0D252526"),
 
                 Accent = primary,
                 OnAccent = onPrimary,
@@ -224,19 +224,19 @@ public sealed class MaterialYouPalette
     {
         if (!isDark)
         {
-            var accent = Color.Parse("#1F1E1D");
+            var accent = Color.Parse("#252526");
             return new MaterialYouPalette
             {
-                Page = Color.Parse("#F7F6F2"),
-                Surface = Colors.White,
-                SurfaceAlt = Color.Parse("#EEECE5"),
-                SubtleBorder = Color.FromArgb(24, 0, 0, 0),
-                TextPrimary = Color.Parse("#1F1E1D"),
-                TextSecondary = Color.Parse("#6E6C67"),
-                Danger = Color.Parse("#C73A39"),
-                Success = Color.Parse("#0F7A5A"),
-                Warning = Color.Parse("#9A5B0C"),
-                CardShadow = BoxShadows.Parse("0 1 3 0 #12000000, 0 6 18 0 #0D000000"),
+                Page = Color.Parse("#F7F4ED"),
+                Surface = Color.Parse("#FFFEFA"),
+                SurfaceAlt = Color.Parse("#F9F8F4"),
+                SubtleBorder = Color.Parse("#C8C0B5"),
+                TextPrimary = Color.Parse("#252526"),
+                TextSecondary = Color.Parse("#625C55"),
+                Danger = Color.Parse("#A1252D"),
+                Success = Color.Parse("#236344"),
+                Warning = Color.Parse("#805100"),
+                CardShadow = BoxShadows.Parse("0 1 3 0 #12252526, 0 6 18 0 #0D252526"),
 
                 Accent = accent,
                 OnAccent = Colors.White,
@@ -250,15 +250,15 @@ public sealed class MaterialYouPalette
             var accent = Color.Parse("#F1EFE8");
             return new MaterialYouPalette
             {
-                Page = Color.Parse("#161614"),
-                Surface = Color.Parse("#222220"),
-                SurfaceAlt = Color.Parse("#2C2C29"),
-                SubtleBorder = Color.FromArgb(28, 255, 255, 255),
-                TextPrimary = Color.Parse("#F1EFE8"),
-                TextSecondary = Color.Parse("#AEACA4"),
-                Danger = Color.Parse("#F09595"),
-                Success = Color.Parse("#5DCAA5"),
-                Warning = Color.Parse("#EF9F27"),
+                Page = Color.Parse("#1B1A18"),
+                Surface = Color.Parse("#252526"),
+                SurfaceAlt = Color.Parse("#302E2C"),
+                SubtleBorder = Color.Parse("#45403B"),
+                TextPrimary = Color.Parse("#F7F4ED"),
+                TextSecondary = Color.Parse("#B5AEA5"),
+                Danger = Color.Parse("#F08A90"),
+                Success = Color.Parse("#5BC48E"),
+                Warning = Color.Parse("#E5A94C"),
                 CardShadow = BoxShadows.Parse("0 1 3 0 #40000000, 0 8 24 0 #33000000"),
 
                 Accent = accent,

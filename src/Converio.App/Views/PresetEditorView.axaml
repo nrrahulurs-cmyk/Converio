@@ -367,10 +367,10 @@
           </StackPanel>
         </Grid>
         <Border IsVisible="{Binding TestTranslationResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                Background="{DynamicResource CardBackground}" CornerRadius="6" Padding="10,8">
+                Background="{DynamicResource SurfaceAltBrush}" CornerRadius="6" Padding="10,8">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="✓" Foreground="#10b981" FontWeight="Bold" IsVisible="{Binding !TestTranslationHasError}" />
-            <TextBlock Text="⚠" Foreground="#f59e0b" FontWeight="Bold" IsVisible="{Binding TestTranslationHasError}" />
+            <TextBlock Text="✓" Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" IsVisible="{Binding !TestTranslationHasError}" />
+            <TextBlock Text="⚠" Foreground="{DynamicResource WarningBrush}" FontWeight="Bold" IsVisible="{Binding TestTranslationHasError}" />
             <TextBlock Text="{Binding TestTranslationResult}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" />
           </StackPanel>
         </Border>

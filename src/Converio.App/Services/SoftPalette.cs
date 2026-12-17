@@ -11,8 +11,14 @@ namespace Filee.App.Services;
 
 internal static class SoftPalette
 {
-    /// <summary>The default accent colour (the first swatch of the Theme page).</summary>
-    public const string DefaultAccent = "#7F77DD";
+    /// <summary>The default accent colour (Burnt Orange, the first swatch of the Theme page).</summary>
+    public const string DefaultAccent = "#A64216";
+
+    internal static readonly Color BurntOrange = Color.Parse("#A64216");
+    internal static readonly Color BurntOrangeHover = Color.Parse("#91380F");
+    internal static readonly Color BurntOrangePressed = Color.Parse("#772E0E");
+    internal static readonly Color BurntOrangeSelectedWash = Color.Parse("#FBE8D9");
+    internal static readonly Color BurntOrangeDarkStrong = Color.Parse("#F2A784");
 
     /// <summary>The default corner radius (ThemeSettings.CornerRadius).</summary>
     public const double DefaultCornerRadius = 16;
@@ -99,10 +105,19 @@ internal static class SoftPalette
     [
         "AccentColor",
         "AccentBrush",
+        "AccentHoverBrush",
+        "AccentPressedBrush",
         "AccentSoftBrush",
         "AccentFaintBrush",
         "AccentStrongBrush",
         "OnAccentBrush",
+        "SliderTrackValueFill",
+        "SliderTrackValueFillPointerOver",
+        "SliderTrackValueFillPressed",
+        "SliderThumbBackground",
+        "SliderThumbBackgroundPointerOver",
+        "SliderThumbBackgroundPressed",
+        "TextControlBorderBrushFocused",
         "SystemAccentColor",
         "SystemAccentColorLight1",
         "SystemAccentColorLight2",
@@ -122,14 +137,23 @@ internal static class SoftPalette
     }
 
     /// <summary>Accent colour + derived shades. Fluent controls read the System* keys.</summary>
-    public static void ApplyAccent(IResourceDictionary res, Color accent)
+    public static void ApplyAccent(IResourceDictionary res, Color accent, bool includeVariantRoles = true)
     {
+        var isBurntOrange = accent == BurntOrange;
+
         res["AccentColor"] = accent;
         res["AccentBrush"] = new SolidColorBrush(accent);
-        res["AccentSoftBrush"] = new SolidColorBrush(accent, 0.18);
+        if (includeVariantRoles)
+        {
+            res["AccentSoftBrush"] = isBurntOrange
+                ? new SolidColorBrush(BurntOrangeSelectedWash)
+                : new SolidColorBrush(accent, 0.18);
+            res["AccentStrongBrush"] = new SolidColorBrush(isBurntOrange ? BurntOrangeHover : Shade(accent, -0.25));
+        }
+
         res["AccentFaintBrush"] = new SolidColorBrush(accent, 0.09);
-        res["AccentStrongBrush"] = new SolidColorBrush(Shade(accent, -0.25));
         ApplyAccentStates(res, accent, OnAccent(accent), hover: 0.15, pressed: -0.20);
+        ApplyAccentControlTokens(res, accent, isBurntOrange);
         res["SystemAccentColor"] = accent;
         res["SystemAccentColorLight1"] = Shade(accent, 0.15);
         res["SystemAccentColorLight2"] = Shade(accent, 0.30);
@@ -140,8 +164,31 @@ internal static class SoftPalette
     }
 
     /// <summary>
+    /// Writes variant-aware soft/strong accent tokens so active nav rows, chips, and badges remain crisp
+    /// and high-contrast in both warm porcelain Light mode and warm graphite Dark mode.
+    /// </summary>
+    public static void ApplyAccentVariantRoles(IResourceDictionary dict, Color accent, bool isDark)
+    {
+        var isBurntOrange = accent == BurntOrange;
+        if (!isDark)
+        {
+            dict["AccentSoftBrush"] = isBurntOrange
+                ? new SolidColorBrush(BurntOrangeSelectedWash)
+                : new SolidColorBrush(accent, 0.18);
+            dict["AccentStrongBrush"] = new SolidColorBrush(isBurntOrange ? BurntOrangeHover : Shade(accent, -0.25));
+        }
+        else
+        {
+            dict["AccentSoftBrush"] = isBurntOrange
+                ? new SolidColorBrush(accent, 0.24)
+                : new SolidColorBrush(accent, 0.22);
+            dict["AccentStrongBrush"] = new SolidColorBrush(isBurntOrange ? BurntOrangeDarkStrong : Shade(accent, 0.42));
+        }
+    }
+
+    /// <summary>
     /// Applies variant-specific monochrome accent resources into a theme dictionary so selection
-    /// maintains high contrast in both light (dark charcoal) and dark (silvery white) modes.
+    /// maintains high contrast in both light (graphite) and dark (warm ivory) modes.
     /// </summary>
     public static void ApplyMonochromeAccent(IResourceDictionary dict, bool isDark)
     {
@@ -153,6 +200,7 @@ internal static class SoftPalette
         dict["AccentFaintBrush"] = new SolidColorBrush(accent, isDark ? 0.08 : 0.05);
         dict["AccentStrongBrush"] = new SolidColorBrush(accent);
         ApplyAccentStates(dict, accent, onAccent, hover: 0.15, pressed: -0.20);
+        ApplyAccentControlTokens(dict, accent, isBurntOrange: false);
         dict["SystemAccentColor"] = accent;
         dict["SystemAccentColorLight1"] = Shade(accent, 0.15);
         dict["SystemAccentColorLight2"] = Shade(accent, 0.30);
@@ -168,9 +216,15 @@ internal static class SoftPalette
     /// </summary>
     public static void ApplyAccentStates(IResourceDictionary res, Color accent, Color onAccent, double hover, double pressed)
     {
+        var isBurntOrange = accent == BurntOrange && onAccent == Colors.White;
+        var hoverColor = isBurntOrange ? BurntOrangeHover : ShiftFill(accent, onAccent, hover);
+        var pressedColor = isBurntOrange ? BurntOrangePressed : ShiftFill(accent, onAccent, pressed);
+
         var rest = new SolidColorBrush(accent);
-        var hoverFill = new SolidColorBrush(ShiftFill(accent, onAccent, hover));
-        var pressedFill = new SolidColorBrush(ShiftFill(accent, onAccent, pressed));
+        var hoverFill = new SolidColorBrush(hoverColor);
+        var pressedFill = new SolidColorBrush(pressedColor);
+        res["AccentHoverBrush"] = hoverFill;
+        res["AccentPressedBrush"] = pressedFill;
         foreach (var key in AccentFillKeys)
         {
             res[key] = rest;
@@ -189,6 +243,23 @@ internal static class SoftPalette
 
         foreach (var (key, opacity) in SelectedRowKeys)
             res[key] = new SolidColorBrush(accent, opacity);
+    }
+
+    private static void ApplyAccentControlTokens(IResourceDictionary res, Color accent, bool isBurntOrange)
+    {
+        var hoverColor = isBurntOrange ? BurntOrangeHover : Shade(accent, -0.12);
+        var pressedColor = isBurntOrange ? BurntOrangePressed : Shade(accent, -0.24);
+        var restBrush = new SolidColorBrush(accent);
+        var hoverBrush = new SolidColorBrush(hoverColor);
+        var pressedBrush = new SolidColorBrush(pressedColor);
+
+        res["SliderTrackValueFill"] = restBrush;
+        res["SliderTrackValueFillPointerOver"] = restBrush;
+        res["SliderTrackValueFillPressed"] = restBrush;
+        res["SliderThumbBackground"] = restBrush;
+        res["SliderThumbBackgroundPointerOver"] = hoverBrush;
+        res["SliderThumbBackgroundPressed"] = pressedBrush;
+        res["TextControlBorderBrushFocused"] = restBrush;
     }
 
     /// <summary>

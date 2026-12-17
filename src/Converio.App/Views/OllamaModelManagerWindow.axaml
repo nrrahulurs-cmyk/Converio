@@ -37,10 +37,10 @@
                      Classes.running="{Binding IsServerRunning}" Classes.stopped="{Binding !IsServerRunning}">
               <Ellipse.Styles>
                 <Style Selector="Ellipse.running">
-                  <Setter Property="Fill" Value="#22C55E" />
+                  <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                 </Style>
                 <Style Selector="Ellipse.stopped">
-                  <Setter Property="Fill" Value="#EF4444" />
+                  <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
                 </Style>
               </Ellipse.Styles>
             </Ellipse>
@@ -51,10 +51,10 @@
 
       <!-- Test Translation Result -->
       <Border IsVisible="{Binding TestResultText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-              Background="{DynamicResource CardBackground}" CornerRadius="6" Padding="10,8">
+              Background="{DynamicResource SurfaceAltBrush}" CornerRadius="6" Padding="10,8">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Text="✓" Foreground="#10b981" FontWeight="Bold" IsVisible="{Binding !TestHasError}" />
-          <TextBlock Text="⚠" Foreground="#f59e0b" FontWeight="Bold" IsVisible="{Binding TestHasError}" />
+          <TextBlock Text="✓" Foreground="{DynamicResource SuccessBrush}" FontWeight="Bold" IsVisible="{Binding !TestHasError}" />
+          <TextBlock Text="⚠" Foreground="{DynamicResource WarningBrush}" FontWeight="Bold" IsVisible="{Binding TestHasError}" />
           <TextBlock Text="{Binding TestResultText}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" />
         </StackPanel>
       </Border>
@@ -77,9 +77,9 @@
             </Grid>
 
             <!-- Warning for Cloud Models -->
-            <Border Background="#33F97316" BorderBrush="#F97316" BorderThickness="1" CornerRadius="4" Padding="10,6"
+            <Border Background="{DynamicResource WarningFaintBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" CornerRadius="4" Padding="10,6"
                     IsVisible="{Binding IsCloudWarningVisible}">
-              <TextBlock Foreground="#EA580C" TextWrapping="Wrap"
+              <TextBlock Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap"
                          Text="{DynamicResource engines.ollama.cloud_warning}" />
             </Border>
 
@@ -110,7 +110,7 @@
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:OllamaModelItem">
-                  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                  <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10">
                     <DockPanel LastChildFill="True">
                       <!-- Right Action Buttons -->
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
@@ -122,7 +122,7 @@
                                 MinWidth="120" HorizontalContentAlignment="Center">
                           <Button.Styles>
                             <Style Selector="Button.using">
-                              <Setter Property="Foreground" Value="#16A34A" />
+                              <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                               <Setter Property="FontWeight" Value="SemiBold" />
                             </Style>
                           </Button.Styles>
@@ -145,10 +145,10 @@
                                   Classes.cloud="{Binding IsCloud}" Classes.offline="{Binding !IsCloud}">
                             <Border.Styles>
                               <Style Selector="Border.cloud">
-                                <Setter Property="Background" Value="#33EA580C" />
+                                <Setter Property="Background" Value="{DynamicResource WarningFaintBrush}" />
                               </Style>
                               <Style Selector="Border.offline">
-                                <Setter Property="Background" Value="#2216A34A" />
+                                <Setter Property="Background" Value="{DynamicResource SuccessFaintBrush}" />
                               </Style>
                             </Border.Styles>
                             <TextBlock Classes="caption"
@@ -156,11 +156,11 @@
                                        Classes.cloudText="{Binding IsCloud}" Classes.offlineText="{Binding !IsCloud}">
                               <TextBlock.Styles>
                                 <Style Selector="TextBlock.cloudText">
-                                  <Setter Property="Foreground" Value="#EA580C" />
+                                  <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
                                   <Setter Property="Text" Value="{DynamicResource engines.ollama.cloud_blocked}" />
                                 </Style>
                                 <Style Selector="TextBlock.offlineText">
-                                  <Setter Property="Foreground" Value="#16A34A" />
+                                  <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                   <Setter Property="Text" Value="{DynamicResource engines.ollama.offline_badge}" />
                                 </Style>
                               </TextBlock.Styles>

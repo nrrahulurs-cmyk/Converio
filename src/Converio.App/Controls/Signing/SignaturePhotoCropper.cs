@@ -18,7 +18,12 @@ public sealed class SignaturePhotoCropper : Control
     private const double GrabDistance = 9;
 
     private static readonly IBrush Shade = new SolidColorBrush(Color.Parse("#99000000"));
-    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#7F77DD"));
+    private static readonly IBrush DefaultAccent = new SolidColorBrush(Color.Parse("#A64216"));
+
+    private IBrush ResolveAccent() =>
+        this.TryFindResource("AccentBrush", ActualThemeVariant, out var res) && res is IBrush brush
+            ? brush
+            : DefaultAccent;
 
     [Flags]
     private enum Grip { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, Inside = 16 }
@@ -97,9 +102,10 @@ public sealed class SignaturePhotoCropper : Control
             context.DrawImage(_photo, area);
         var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(area), new RectangleGeometry(frame));
         context.DrawGeometry(Shade, null, outside);
-        context.DrawRectangle(null, new Pen(Accent, 2), frame);
+        var accent = ResolveAccent();
+        context.DrawRectangle(null, new Pen(accent, 2), frame);
         foreach (var corner in new[] { frame.TopLeft, frame.TopRight, frame.BottomLeft, frame.BottomRight })
-            context.DrawEllipse(Accent, new Pen(Brushes.White, 2), corner, 5, 5);
+            context.DrawEllipse(accent, new Pen(Brushes.White, 2), corner, 5, 5);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

@@ -117,9 +117,9 @@
           <!-- The split's line and handle, and the labels, laid on the picture by the window -->
           <Canvas IsHitTestVisible="False">
             <Rectangle x:Name="SplitLine" Width="2" Fill="White" IsVisible="{Binding IsSplit}" />
-            <Border x:Name="SplitHandle" Width="36" Height="36" CornerRadius="18" Background="White" BoxShadow="0 1 4 0 #44000000"
+            <Border x:Name="SplitHandle" Width="36" Height="36" CornerRadius="18" Background="#FFFEFA" BoxShadow="0 1 4 0 #44000000"
                     IsVisible="{Binding IsSplit}">
-              <TextBlock Text="⇔" Foreground="#333333" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" />
+              <TextBlock Text="⇔" Foreground="#252526" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" />
             </Border>
             <Border x:Name="BeforeTag" Classes="tag" IsVisible="{Binding !IsAfter}">
               <TextBlock Text="{DynamicResource raw.before}" />

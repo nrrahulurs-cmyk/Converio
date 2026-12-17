@@ -13,10 +13,10 @@
     </Style>
     <!-- A logo without a dark version keeps a light tile in the dark theme -->
     <Style Selector="Button.supporter.lightOnly">
-      <Setter Property="Background" Value="#F4F3F0" />
+      <Setter Property="Background" Value="#F7F4ED" />
     </Style>
     <Style Selector="Button.supporter.lightOnly:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#E9E7E2" />
+      <Setter Property="Background" Value="#EFEBE2" />
     </Style>
   </UserControl.Styles>
   <StackPanel Spacing="6">

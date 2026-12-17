@@ -33,9 +33,14 @@ public sealed class SignaturePageView : Control
     private const double HandleRadius = 7;
     private const double NudgeStep = 0.005;
 
-    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#7F77DD"));
-    private static readonly Pen FramePen = new(Accent, 1.5, new DashStyle([4, 3], 0));
+    private static readonly IBrush DefaultAccent = new SolidColorBrush(Color.Parse("#A64216"));
+    private static readonly DashStyle FrameDash = new([4, 3], 0);
     private static readonly IBrush PageShadow = new SolidColorBrush(Color.Parse("#33000000"));
+
+    private IBrush ResolveAccent() =>
+        this.TryFindResource("AccentBrush", ActualThemeVariant, out var res) && res is IBrush brush
+            ? brush
+            : DefaultAccent;
 
     private readonly Dictionary<SignatureArt, (Geometry? Shape, IBrush? Ink, Bitmap? Picture)> _drawn =
         new(ReferenceEqualityComparer.Instance);
@@ -161,8 +166,9 @@ public sealed class SignaturePageView : Control
         if (Selected is { } selected && _watched.Contains(selected))
         {
             var frame = AreaOf(selected.Bounds);
-            context.DrawRectangle(null, FramePen, frame);
-            context.DrawEllipse(Accent, new Pen(Brushes.White, 2), frame.BottomRight, HandleRadius, HandleRadius);
+            var accent = ResolveAccent();
+            context.DrawRectangle(null, new Pen(accent, 1.5, FrameDash), frame);
+            context.DrawEllipse(accent, new Pen(Brushes.White, 2), frame.BottomRight, HandleRadius, HandleRadius);
         }
     }
 
