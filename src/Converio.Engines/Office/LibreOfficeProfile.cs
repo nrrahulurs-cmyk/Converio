@@ -42,14 +42,18 @@ internal static class LibreOfficeProfile
         new("/org.openoffice.Office.Calc/Content/Update", "Link", "1"),
         new("/org.openoffice.Office.Writer/Filter/Import/VBA", "Executable", "false"),
         new("/org.openoffice.Office.Calc/Filter/Import/VBA", "Executable", "false"),
-        // Publication-grade PDF export: lossless image embedding, full native DPI, tagged PDF, embedded fonts.
+        // Publication-grade PDF export: lossless image embedding, full native DPI, tagged PDF, bookmarks, links, embedded fonts.
         new(PdfExport, "UseLosslessCompression", "true"),
         new(PdfExport, "ReduceImageResolution", "false"),
         new(PdfExport, "Quality", "100"),
         new(PdfExport, "UseTaggedPDF", "true"),
         new(PdfExport, "EmbedStandardFonts", "true"),
-        // Metric-compatible Microsoft Office font substitutions (Word 2024 Aptos, Calibri, Cambria, Consolas)
-        // so documents render cleanly in sans-serif/serif/mono instead of falling back to Times.
+        new(PdfExport, "ExportBookmarks", "true"),
+        new(PdfExport, "ConvertOOoTargetToPDFTarget", "true"),
+        new(PdfExport, "ExportLinksRelativeFsys", "false"),
+        new(PdfExport, "IsSkipEmptyPages", "false"),
+        // Metric-compatible Microsoft Office font substitutions (Word 2024 Aptos, Calibri, Cambria, Consolas,
+        // Arial, Times New Roman, Courier New, Segoe UI, Georgia) so pagination & typography stay faithful on macOS/Linux.
         new(FontSubst, "Replacement", "true"),
         new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "ReplaceFont", "Aptos"),
         new($"{FontSubst}/FontPairs/FontPair['converio_aptos']", "SubstituteFont", "Carlito"),
@@ -71,6 +75,26 @@ internal static class LibreOfficeProfile
         new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "SubstituteFont", "Liberation Mono"),
         new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "Always", "true"),
         new($"{FontSubst}/FontPairs/FontPair['converio_consolas']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_arial']", "ReplaceFont", "Arial"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_arial']", "SubstituteFont", "Liberation Sans"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_arial']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_arial']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_times']", "ReplaceFont", "Times New Roman"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_times']", "SubstituteFont", "Liberation Serif"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_times']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_times']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_courier']", "ReplaceFont", "Courier New"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_courier']", "SubstituteFont", "Liberation Mono"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_courier']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_courier']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_segoe']", "ReplaceFont", "Segoe UI"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_segoe']", "SubstituteFont", "Carlito"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_segoe']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_segoe']", "OnScreenOnly", "false"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_georgia']", "ReplaceFont", "Georgia"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_georgia']", "SubstituteFont", "Caladea"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_georgia']", "Always", "true"),
+        new($"{FontSubst}/FontPairs/FontPair['converio_georgia']", "OnScreenOnly", "false"),
     ];
 
     /// <summary>The configuration file of a profile (-env:UserInstallation folder).</summary>

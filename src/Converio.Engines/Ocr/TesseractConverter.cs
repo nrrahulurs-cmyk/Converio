@@ -113,10 +113,12 @@ public sealed class TesseractConverter(ILogger? logger = null) : IConverter
         if (DvdVideoIso.IsFormat(step.From))
             return await SubtitleOcr.ConvertDvdAsync(step, TrackRecognizers(tesseract, languages), progress, cancellationToken, logger);
 
-        var data = await LanguageDataAsync(languages, OcrLanguages.EnsureAsync, cancellationToken);
+        var data = await LanguageDataAsync(languages, (code, ct) => EnsureLanguageLocalFirstAsync(tesseract, code, ct), cancellationToken);
         var scratch = Path.Combine(step.WorkDirectory, "ocr-" + Guid.NewGuid().ToString("N")[..8]);
         var tessdata = CopyTessdata(scratch, data);
-        CopyPdfFont(tessdata, PdfFontFolders(tesseract, System.Environment.GetEnvironmentVariable("TESSDATA_PREFIX")));
+        var systemFolders = PdfFontFolders(tesseract, System.Environment.GetEnvironmentVariable("TESSDATA_PREFIX")).ToList();
+        CopyPdfFont(tessdata, systemFolders);
+        CopyOptionalDataFile(tessdata, systemFolders, "osd.traineddata");
         var ocr = new Run(tesseract, scratch, OcrLanguages.Join(languages.Select(l => l.Code)));
         progress?.Report(0.05);
 
@@ -125,22 +127,28 @@ public sealed class TesseractConverter(ILogger? logger = null) : IConverter
             return [];
         if (step.From == "pdf")
         {
-            await RecognizePdfAsync(step, scratch, output, Runs, (picture, page, token) => ocr.ToPdfAsync(picture, page, Dpi, token),
-                progress, cancellationToken);
+            await RecognizePdfAsync(step, scratch, output, Runs, async (picture, page, token) =>
+            {
+                await OcrImagePreprocessor.PrepareAsync(Path.Combine(scratch, picture), tesseract, tessdata, token);
+                await ocr.ToPdfAsync(picture, page, Dpi, token);
+            }, progress, cancellationToken);
         }
         else
         {
             // A copy with a plain name: the picture's own folder and name may not be readable for Tesseract (Run).
             var picture = "picture" + Path.GetExtension(step.InputPath).ToLowerInvariant();
-            File.Copy(step.InputPath, Path.Combine(scratch, picture));
+            var picturePath = Path.Combine(scratch, picture);
+            File.Copy(step.InputPath, picturePath);
             if (Enlarge(scratch, picture, step.From) is { } enlarged)
             {
+                await OcrImagePreprocessor.PrepareAsync(Path.Combine(scratch, enlarged.Name), tesseract, tessdata, cancellationToken);
                 // Only the text comes from Tesseract; the page shows the picture as it was, not the enlarged copy.
                 await ocr.ToPdfAsync(enlarged.Name, "page", enlarged.Declared ? null : Dpi, cancellationToken, textOnly: true);
                 PutTextOnPicture(Path.Combine(scratch, "page.pdf"), enlarged.Original, enlarged.Width, enlarged.Height, output);
             }
             else
             {
+                await OcrImagePreprocessor.PrepareAsync(picturePath, tesseract, tessdata, cancellationToken);
                 await ocr.ToPdfAsync(picture, "page", HasResolution(step.InputPath) ? null : Dpi, cancellationToken);
                 File.Move(Path.Combine(scratch, "page.pdf"), output, overwrite: true);
             }
@@ -167,9 +175,43 @@ public sealed class TesseractConverter(ILogger? logger = null) : IConverter
         };
 
     /// <summary>
-    /// The data file of each language, one after the other as <paramref name="ensure"/> downloads what is missing
-    /// (<see cref="OcrLanguages.EnsureAsync"/>). A download that fails refuses the file and says which language it was.
+    /// Prefers an already-installed local copy (Converio's own downloaded tessdata or system Homebrew/Linux tessdata)
+    /// so offline machines run Tesseract OCR with zero network traffic; falls back to <see cref="OcrLanguages.EnsureAsync"/>.
     /// </summary>
+    internal static Task<string> EnsureLanguageLocalFirstAsync(string tesseract, string code, CancellationToken cancellationToken)
+    {
+        var own = Path.Combine(OcrLanguages.Root, code, code + ".traineddata");
+        if (File.Exists(own))
+            return Task.FromResult(own);
+        foreach (var folder in PdfFontFolders(tesseract, System.Environment.GetEnvironmentVariable("TESSDATA_PREFIX")))
+        {
+            var candidate = Path.Combine(folder, code + ".traineddata");
+            if (File.Exists(candidate))
+                return Task.FromResult(candidate);
+        }
+        return OcrLanguages.EnsureAsync(code, cancellationToken);
+    }
+
+    internal static void CopyOptionalDataFile(string tessdata, IEnumerable<string> folders, string fileName)
+    {
+        foreach (var folder in folders)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+                continue;
+            try
+            {
+                var candidate = Path.Combine(folder, fileName);
+                if (!File.Exists(candidate))
+                    continue;
+                File.Copy(candidate, Path.Combine(tessdata, fileName), overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+            }
+        }
+    }
+
     internal static async Task<IReadOnlyList<string>> LanguageDataAsync(IReadOnlyList<OcrLanguage> languages,
         Func<string, CancellationToken, Task<string>> ensure, CancellationToken cancellationToken)
     {
@@ -579,7 +621,8 @@ public sealed class TesseractConverter(ILogger? logger = null) : IConverter
         public async Task ToPdfAsync(string input, string outputBase, int? dpi, CancellationToken cancellationToken, bool textOnly = false)
         {
             // tessedit_create_pdf instead of the "pdf" config file, which lives in Tesseract's own tessdata folder.
-            List<string> args = [input, outputBase, "--tessdata-dir", "tessdata", "-l", Languages, "-c", "tessedit_create_pdf=1"];
+            // --oem 1 selects the modern LSTM neural recognizer; preserve_interword_spaces keeps tabular spacing intact.
+            List<string> args = [input, outputBase, "--tessdata-dir", "tessdata", "-l", Languages, "--oem", "1", "-c", "tessedit_create_pdf=1", "-c", "preserve_interword_spaces=1"];
             if (textOnly)
                 args.AddRange(["-c", "textonly_pdf=1"]);
             if (dpi is { } value)

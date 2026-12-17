@@ -228,7 +228,343 @@ internal sealed partial class PdfDocumentReader
             var taken = table.Cells.SelectMany(c => c.Words).ToHashSet();
             words.RemoveAll(taken.Contains);
         }
+
+        // Second pass: detect modern financial, academic (booktabs), and HTML/CSS tables that use
+        // horizontal row/header rules without vertical grid lines.
+        foreach (var table in HorizontalRuleTables(rules, shades, words, tables))
+        {
+            tables.Add(table);
+            var taken = table.Cells.SelectMany(c => c.Words).ToHashSet();
+            words.RemoveAll(taken.Contains);
+        }
         return tables;
+    }
+
+    /// <summary>
+    /// Detects tables bounded by parallel horizontal rules (booktabs, financial statements, HTML/CSS border-bottom
+    /// tables) without vertical grid lines by projecting word X-intervals into clean column gutters.
+    /// </summary>
+    private static List<RuledTable> HorizontalRuleTables(
+        List<Rule> rules,
+        List<(PdfRectangle Bounds, string Color)> shades,
+        List<TextWord> words,
+        List<RuledTable> existing)
+    {
+        const double MinTableWidth = 120;
+        const double SpanTolerance = 22;
+        const double MaxBandGap = 85;
+
+        var candidates = rules
+            .Where(r => r.Horizontal && r.Length >= MinTableWidth)
+            .Where(r => !existing.Any(t =>
+                r.Position >= t.Bounds.Bottom - EdgeTolerance && r.Position <= t.Bounds.Top + EdgeTolerance
+                && Math.Min(r.End, t.Bounds.Right) - Math.Max(r.Start, t.Bounds.Left) > 0.5 * r.Length))
+            .OrderByDescending(r => r.Position)
+            .ToList();
+
+        if (candidates.Count < 2 || words.Count < 4)
+            return [];
+
+        // Cluster parallel horizontal rules that share a matching [Start, End] span.
+        var used = new bool[candidates.Count];
+        var groups = new List<List<Rule>>();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            if (used[i])
+                continue;
+            var seed = candidates[i];
+            var group = new List<Rule> { seed };
+            used[i] = true;
+            for (var j = i + 1; j < candidates.Count; j++)
+            {
+                if (used[j])
+                    continue;
+                var next = candidates[j];
+                if (Math.Abs(next.Start - seed.Start) <= SpanTolerance
+                    && Math.Abs(next.End - seed.End) <= SpanTolerance
+                    && group[^1].Position - next.Position >= 7
+                    && group[^1].Position - next.Position <= MaxBandGap)
+                {
+                    group.Add(next);
+                    used[j] = true;
+                }
+            }
+            if (group.Count >= 2)
+                groups.Add(group);
+        }
+
+        var tables = new List<RuledTable>();
+        foreach (var group in groups.OrderByDescending(g => (g[0].End - g[0].Start) * (g[0].Position - g[^1].Position)))
+        {
+            if (BuildHorizontalRuleTable(group, words, shades, existing.Concat(tables)) is { } table)
+                tables.Add(table);
+        }
+        return tables;
+    }
+
+    private static RuledTable? BuildHorizontalRuleTable(
+        List<Rule> horizontal,
+        List<TextWord> words,
+        List<(PdfRectangle Bounds, string Color)> shades,
+        IEnumerable<RuledTable> existing)
+    {
+        var left = horizontal.Min(r => r.Start);
+        var right = horizontal.Max(r => r.End);
+        var topRule = horizontal[0].Position;
+        var bottomRule = horizontal[^1].Position;
+
+        // Require at least 3 horizontal rules (e.g., top/mid/bottom booktabs or header + >=2 row dividers)
+        // to avoid turning decorative 2-rule callout banners or KPI strips into false tables.
+        if (horizontal.Count < 3)
+            return null;
+
+        // First collect words strictly between topRule and bottomRule to discover the true column gutters.
+        var bodyWords = words.Where(w =>
+        {
+            var cx = (w.Left + w.Right) / 2;
+            var cy = (w.Top + w.Bottom) / 2;
+            return cx >= left - 4 && cx <= right + 4 && cy >= bottomRule - 2 && cy <= topRule + 2;
+        }).ToList();
+
+        if (bodyWords.Count < 4)
+            return null;
+
+        var bodyVisualRows = GroupVisualRows(bodyWords);
+        if (bodyVisualRows.Count < 2)
+            return null;
+
+        // Discover vertical column gutters by projecting word X-intervals onto integer points.
+        var medianSize = Median(bodyWords.Select(w => w.Size));
+        var minGutter = Math.Max(5.5, 0.72 * medianSize);
+        var startX = (int)Math.Floor(left);
+        var widthPts = Math.Max(1, (int)Math.Ceiling(right) - startX + 1);
+        var occupancy = new int[widthPts];
+        foreach (var row in bodyVisualRows)
+        {
+            // Mark word intervals per visual row so wrapped multi-line cells still leave clean gutters.
+            var rowMask = new bool[widthPts];
+            foreach (var word in row)
+            {
+                var x0 = Math.Clamp((int)Math.Floor(word.Left) - startX, 0, widthPts - 1);
+                var x1 = Math.Clamp((int)Math.Ceiling(word.Right) - startX, 0, widthPts - 1);
+                for (var x = x0; x <= x1; x++)
+                    rowMask[x] = true;
+            }
+            for (var x = 0; x < widthPts; x++)
+                if (rowMask[x])
+                    occupancy[x]++;
+        }
+
+        var firstOcc = Array.FindIndex(occupancy, c => c > 0);
+        var lastOcc = Array.FindLastIndex(occupancy, c => c > 0);
+        if (firstOcc < 0 || lastOcc <= firstOcc)
+            return null;
+
+        // Allow at most 1 stray spanning word to bridge a gutter only when >= 5 rows exist.
+        var maxBridge = bodyVisualRows.Count >= 5 ? 1 : 0;
+        var gutters = new List<double>();
+        var gx = firstOcc;
+        while (gx <= lastOcc)
+        {
+            if (occupancy[gx] > maxBridge)
+            {
+                gx++;
+                continue;
+            }
+            var gStart = gx;
+            while (gx <= lastOcc && occupancy[gx] <= maxBridge)
+                gx++;
+            var gEnd = gx - 1;
+            var gWidth = gEnd - gStart + 1;
+            if (gWidth >= minGutter && gStart > firstOcc + 4 && gEnd < lastOcc - 4)
+            {
+                var mid = startX + (gStart + gEnd) / 2.0;
+                // Verify both sides of this gutter actually contain words in multiple rows.
+                var rowsWithBoth = bodyVisualRows.Count(r => r.Any(w => w.Right <= mid + 2) && r.Any(w => w.Left >= mid - 2));
+                if (rowsWithBoth >= Math.Max(2, (int)Math.Ceiling(bodyVisualRows.Count * 0.45)))
+                    gutters.Add(mid);
+            }
+        }
+
+        if (gutters.Count < 1 || gutters.Count > 18)
+            return null;
+
+        var xs = new List<double> { left };
+        xs.AddRange(gutters);
+        xs.Add(right);
+        var colCount = xs.Count - 1;
+
+        // Many HTML/CSS tables draw border-bottom on <thead> and <tbody> rows with no top rule above the header.
+        // Include a single row sitting cleanly above topRule ONLY when its words do NOT cross the discovered column
+        // gutters (so a prose caption like "Table 1. Quarterly Revenue..." above a top rule is never pulled in!).
+        var tableTop = topRule;
+        var tableWords = new List<TextWord>(bodyWords);
+        var visualRows = new List<List<TextWord>>(bodyVisualRows);
+        var headerAbove = words.Where(w =>
+            w.Left >= left - 4 && w.Right <= right + 4
+            && w.Bottom >= topRule - 2 && w.Top <= topRule + 26).ToList();
+        if (headerAbove.Count >= 2)
+        {
+            var aboveLines = GroupVisualRows(headerAbove);
+            if (aboveLines.Count == 1)
+            {
+                var hLine = aboveLines[0];
+                var crossesGutter = gutters.Any(g => hLine.Any(w => w.Left < g - 2 && w.Right > g + 2));
+                var hasInternalGap = false;
+                var sortedH = hLine.OrderBy(w => w.Left).ToList();
+                for (var k = 1; k < sortedH.Count; k++)
+                {
+                    if (sortedH[k].Left - sortedH[k - 1].Right >= minGutter)
+                    {
+                        hasInternalGap = true;
+                        break;
+                    }
+                }
+                if (!crossesGutter && hasInternalGap && PopulatedColumns(hLine, xs) >= 2)
+                {
+                    var headerMaxTop = hLine.Max(w => w.Top);
+                    var headerShade = shades.FirstOrDefault(s =>
+                        s.Bounds.Left >= left - SpanPadding && s.Bounds.Right <= right + SpanPadding
+                        && s.Bounds.Bottom <= topRule + 3 && s.Bounds.Top >= headerMaxTop - 2);
+                    tableTop = headerShade.Color is not null ? Math.Max(headerShade.Bounds.Top, headerMaxTop + 4) : headerMaxTop + 4;
+                    tableWords.AddRange(hLine);
+                    visualRows.Insert(0, hLine);
+                }
+            }
+        }
+
+        var extent = new PdfRectangle(left, bottomRule, right, tableTop);
+        if (existing.Any(t => Overlaps(t.Bounds, extent)))
+            return null;
+
+        // Build row bands: start from horizontal rules + tableTop, and subdivide any multi-row unruled band (booktabs).
+        var ruleYs = Edges(horizontal.Select(r => r.Position).Append(tableTop).Append(bottomRule));
+        ruleYs.Reverse(); // top to bottom
+
+        var ys = new List<double> { ruleYs[0] };
+        for (var b = 0; b < ruleYs.Count - 1; b++)
+        {
+            var bandTop = ruleYs[b];
+            var bandBottom = ruleYs[b + 1];
+            var bandRows = visualRows
+                .Where(r =>
+                {
+                    var cy = r.Average(w => (w.Top + w.Bottom) / 2);
+                    return cy <= bandTop + 1 && cy >= bandBottom - 1;
+                })
+                .OrderByDescending(r => r.Average(w => w.Baseline))
+                .ToList();
+
+            // Subdivide an unruled band into individual data rows ONLY when each visual row is tabular
+            // (has content in >= 2 columns), preserving multi-line wrapped cells inside rule-delimited rows.
+            if (bandRows.Count >= 2 && bandRows.All(r => PopulatedColumns(r, xs) >= 2))
+            {
+                for (var k = 0; k < bandRows.Count - 1; k++)
+                {
+                    var upperBottom = bandRows[k].Min(w => w.Bottom);
+                    var lowerTop = bandRows[k + 1].Max(w => w.Top);
+                    var splitY = (upperBottom + lowerTop) / 2.0;
+                    if (splitY < ys[^1] - 4 && splitY > bandBottom + 4)
+                        ys.Add(splitY);
+                }
+            }
+            if (bandBottom < ys[^1] - 3)
+                ys.Add(bandBottom);
+        }
+
+        var rowCount = ys.Count - 1;
+        if (rowCount < 2 || colCount < 2 || rowCount * colCount > 2500)
+            return null;
+        // Guard against a simple 2-column prose section between decorative rules.
+        if (colCount == 2 && horizontal.Count < 3 && rowCount < 3)
+            return null;
+
+        // Assign words into cells and verify genuine tabular density.
+        var cells = new List<RuledCell>(rowCount * colCount);
+        var grid = new RuledCell[rowCount, colCount];
+        for (var r = 0; r < rowCount; r++)
+        {
+            for (var c = 0; c < colCount; c++)
+            {
+                var box = new PdfRectangle(xs[c], ys[r + 1], xs[c + 1], ys[r]);
+                var cell = new RuledCell(r, c, 1, 1, box);
+                grid[r, c] = cell;
+                cells.Add(cell);
+            }
+        }
+
+        foreach (var word in tableWords)
+        {
+            var cx = (word.Left + word.Right) / 2;
+            var cy = (word.Top + word.Bottom) / 2;
+            var col = Math.Clamp(xs.FindLastIndex(e => e <= cx), 0, colCount - 1);
+            var row = Math.Clamp(ys.FindLastIndex(e => e >= cy), 0, rowCount - 1);
+            grid[row, col].Words.Add(word);
+        }
+
+        var multiColRows = Enumerable.Range(0, rowCount)
+            .Count(r => Enumerable.Range(0, colCount).Count(c => grid[r, c].Words.Count > 0) >= 2);
+        if (multiColRows < Math.Max(2, (int)Math.Ceiling(rowCount * 0.6)))
+            return null;
+
+        // Guard against long multi-sentence prose columns (median words per non-empty cell must stay tabular).
+        var nonEmptyCellWords = cells.Where(c => c.Words.Count > 0).Select(c => (double)c.Words.Count).ToList();
+        if (nonEmptyCellWords.Count < 4 || Median(nonEmptyCellWords) > 22)
+            return null;
+
+        var bounds = new PdfRectangle(xs[0], ys[^1], xs[^1], ys[0]);
+        foreach (var cell in cells)
+        {
+            var box = cell.Bounds;
+            cell.Borders = new HBorders(
+                HBorder.None,
+                HBorder.None,
+                Border(Covering(horizontal, box.Top, box.Left, box.Right)),
+                Border(Covering(horizontal, box.Bottom, box.Left, box.Right)));
+            cell.Fill = shades.LastOrDefault(s =>
+                s.Bounds.Left >= bounds.Left - EdgeTolerance && s.Bounds.Right <= bounds.Right + EdgeTolerance
+                && s.Bounds.Bottom >= bounds.Bottom - EdgeTolerance && s.Bounds.Top <= bounds.Top + EdgeTolerance
+                && Intersection(s.Bounds, box) >= 0.75 * Area(box)).Color;
+        }
+
+        var table = new RuledTable(bounds, [.. xs], [.. ys], cells);
+        var paddings = cells.Where(c => c.Words.Count > 0).Select(c => c.Words.Min(w => w.Left) - c.Bounds.Left).ToList();
+        table.Padding = paddings.Count > 0 ? Math.Clamp(paddings.Min(), 1, 8) : 3;
+        return table;
+    }
+
+    private const double SpanPadding = 8;
+
+    private static List<List<TextWord>> GroupVisualRows(List<TextWord> words)
+    {
+        var rows = new List<List<TextWord>>();
+        foreach (var word in words.OrderByDescending(w => w.Baseline).ThenBy(w => w.Left))
+        {
+            List<TextWord>? target = null;
+            for (var r = rows.Count - 1; r >= Math.Max(0, rows.Count - 3) && target is null; r--)
+            {
+                var lead = rows[r][0];
+                var tol = 0.45 * Math.Min(lead.Size, word.Size);
+                if (Math.Abs(lead.Baseline - word.Baseline) <= tol)
+                    target = rows[r];
+            }
+            if (target is null)
+                rows.Add(target = []);
+            target.Add(word);
+        }
+        return rows;
+    }
+
+    private static int PopulatedColumns(List<TextWord> row, List<double> xs)
+    {
+        var cols = new HashSet<int>();
+        var colCount = xs.Count - 1;
+        foreach (var w in row)
+        {
+            var cx = (w.Left + w.Right) / 2;
+            cols.Add(Math.Clamp(xs.FindLastIndex(e => e <= cx), 0, colCount - 1));
+        }
+        return cols.Count;
     }
 
     /// <summary>Groups of rules that touch each other (a horizontal and a vertical rule crossing or meeting).</summary>

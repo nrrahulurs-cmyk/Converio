@@ -42,8 +42,8 @@ namespace Filee.Engines.Pdf;
 /// <summary>Reads a PDF into the document model (HWPX / DOCX writers, plain text).</summary>
 internal sealed partial class PdfDocumentReader
 {
-    /// <summary>Resolution of rendered scans and of pictures PdfPig cannot decode.</summary>
-    private const int RenderDpi = 150;
+    /// <summary>Print-grade resolution of rendered scans and of pictures PdfPig cannot decode.</summary>
+    private const int RenderDpi = 300;
 
     /// <summary>HWPUNIT per point.</summary>
     private const double Unit = 100;
@@ -93,13 +93,47 @@ internal sealed partial class PdfDocumentReader
         ["AngsanaUPC"] = "AngsanaUPC",
         ["BrowalliaNew"] = "Browallia New",
         ["CordiaNew"] = "Cordia New",
+        // Modern Office, web, developer, and Apple/Google typography families
+        ["Calibri"] = "Calibri",
+        ["Cambria"] = "Cambria",
+        ["Consolas"] = "Consolas",
+        ["Aptos"] = "Aptos",
+        ["AptosDisplay"] = "Aptos Display",
+        ["Carlito"] = "Carlito",
+        ["Caladea"] = "Caladea",
+        ["Georgia"] = "Georgia",
+        ["Verdana"] = "Verdana",
+        ["Tahoma"] = "Tahoma",
+        ["Garamond"] = "Garamond",
+        ["HelveticaNeue"] = "Helvetica Neue",
+        ["SFProDisplay"] = "SF Pro Display",
+        ["SFProText"] = "SF Pro Text",
+        ["SFMono"] = "SF Mono",
+        ["OpenSans"] = "Open Sans",
+        ["SourceSansPro"] = "Source Sans Pro",
+        ["SourceSans3"] = "Source Sans 3",
+        ["SourceSerifPro"] = "Source Serif Pro",
+        ["SourceCodePro"] = "Source Code Pro",
+        ["IBMPlexSans"] = "IBM Plex Sans",
+        ["IBMPlexSerif"] = "IBM Plex Serif",
+        ["IBMPlexMono"] = "IBM Plex Mono",
+        ["FiraSans"] = "Fira Sans",
+        ["FiraCode"] = "Fira Code",
+        ["JetBrainsMono"] = "JetBrains Mono",
+        ["RobotoMono"] = "Roboto Mono",
+        ["RobotoSlab"] = "Roboto Slab",
+        ["Inter"] = "Inter",
+        ["Lato"] = "Lato",
+        ["Montserrat"] = "Montserrat",
+        ["CMUSerif"] = "CMU Serif",
+        ["CMUSansSerif"] = "CMU Sans Serif",
     };
 
     /// <summary>
     /// Families whose PostScript names are the family name without spaces ("NotoSansGujarati", "LiberationSerif",
-    /// "DejaVuSans"): split again before each capital ("Noto Sans Gujarati").
+    /// "DejaVuSans", "SourceSansPro", "OpenSans"): split again before each capital.
     /// </summary>
-    private static readonly Regex SpacedFamily = new("^(Noto|Liberation|DejaVu)[A-Z]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex SpacedFamily = new("^(Noto|Liberation|DejaVu|Source|Open|IBM|Fira|JetBrains|SF|Helvetica|Aptos|Segoe|Roboto|CMU)[A-Z]", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>Where a space goes in such a name: before a capital that follows a small letter or a digit, and between "UI" and a word.</summary>
     private static readonly Regex WordStart = new("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -279,11 +313,11 @@ internal sealed partial class PdfDocumentReader
             }
 
             pageCount = pages.Count;
-            RemoveRepeatedHeadersAndFooters(pages);
+            var (runningHeader, runningFooter) = RemoveRepeatedHeadersAndFooters(pages);
             foreach (var page in pages.Where(p => !p.Scanned))
                 page.Items = ReadingOrder(page.Items);
             var title = NullIfBlank(pdf.Information.Title);
-            return Build(pages, title, paragraphPages);
+            return Build(pages, title, paragraphPages, _textOnly ? null : runningHeader, _textOnly ? null : runningFooter);
         }
     }
 
@@ -627,7 +661,7 @@ internal sealed partial class PdfDocumentReader
     {
         using var bitmap = Render(pageIndex);
         var path = NewMediaPath("jpg");
-        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 85);
+        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 92);
         File.WriteAllBytes(path, data.ToArray());
         return path;
     }
@@ -674,11 +708,11 @@ internal sealed partial class PdfDocumentReader
     /// <item>the same picture (a logo) at the same place on most pages.</item>
     /// </list>
     /// </summary>
-    private static void RemoveRepeatedHeadersAndFooters(List<PageContent> pages)
+    private static (Item? Header, Item? Footer) RemoveRepeatedHeadersAndFooters(List<PageContent> pages)
     {
         var textPages = pages.Where(p => !p.Scanned).ToList();
         if (textPages.Count < 2)
-            return;
+            return (null, null);
         bool AtEdge(Item item, PageContent page) => item.Top > page.Height * 0.9 || item.Bottom < page.Height * 0.1;
         static string Key(Item item) => Regex.Replace(item.Text, "\\d+", "#").Trim();
         static (string Key, long Top) Place(Item item) => (Key(item), (long)Math.Round(item.Top / 2));
@@ -705,12 +739,30 @@ internal sealed partial class PdfDocumentReader
             .GroupBy(x => x.Key)
             .ToDictionary(g => g.Key, g => g.Count());
 
+        Item? capturedHeader = null;
+        Item? capturedFooter = null;
         foreach (var page in textPages)
         {
+            foreach (var item in page.Items)
+            {
+                if (item.IsPicture || item.IsTable || !AtEdge(item, page) || !RunningText(item))
+                    continue;
+                if (capturedHeader is null && item.Top > page.Height * 0.9 && !PageNumber.IsMatch(item.Text) && !RomanPageNumber.IsMatch(item.Text))
+                {
+                    (item.ContainerLeft, item.ContainerRight) = (0, page.Width);
+                    capturedHeader = item;
+                }
+                else if (capturedFooter is null && item.Bottom < page.Height * 0.1 && !PageNumber.IsMatch(item.Text) && !RomanPageNumber.IsMatch(item.Text))
+                {
+                    (item.ContainerLeft, item.ContainerRight) = (0, page.Width);
+                    capturedFooter = item;
+                }
+            }
             page.Items.RemoveAll(i => AtEdge(i, page) && (i.IsPicture
                 ? pictureCounts.GetValueOrDefault(pictureKeys[i]) >= needed
                 : RunningText(i)));
         }
+        return (capturedHeader, capturedFooter);
     }
 
     /// <summary>A picture's place (to 2 points) and content: the same logo on every page has the same key.</summary>
@@ -724,7 +776,8 @@ internal sealed partial class PdfDocumentReader
 
     // ───────────────────────── Building the document ─────────────────────────
 
-    private HDocument Build(List<PageContent> pages, string? title, Dictionary<HParagraph, int>? paragraphPages = null)
+    private HDocument Build(List<PageContent> pages, string? title, Dictionary<HParagraph, int>? paragraphPages = null,
+        Item? runningHeader = null, Item? runningFooter = null)
     {
         var document = new HDocument { Title = title };
         var items = pages.SelectMany(p => p.Items.Where(i => !i.IsPicture && !i.IsTable)).ToList();
@@ -732,15 +785,30 @@ internal sealed partial class PdfDocumentReader
         var headingLevels = HeadingLevels(items, bodySize);
         var (left, right, top, bottom) = Margins(pages);
         var lineRatio = TypicalLineRatio(items);
+        var headerMargin = runningHeader is not null ? Hwp(Math.Min(22, top * 0.45)) : 0;
+        var footerMargin = runningFooter is not null ? Hwp(Math.Min(22, bottom * 0.45)) : 0;
+        var noHeadings = new Dictionary<double, int>();
 
         HSection? section = null;
         foreach (var page in pages)
         {
-            var hpage = new HPage(Hwp(page.Width), Hwp(page.Height), Hwp(left), Hwp(right), Hwp(top), Hwp(bottom), 0, 0, 0);
+            var hpage = new HPage(Hwp(page.Width), Hwp(page.Height), Hwp(left), Hwp(right), Hwp(top), Hwp(bottom), headerMargin, footerMargin, 0);
             var newSection = section is null || section.Page != hpage;
             if (newSection)
             {
                 section = new HSection { Page = hpage };
+                if (runningHeader is not null)
+                {
+                    var hdr = new HHeaderFooter(HPageType.Both);
+                    hdr.Blocks.Add(TextParagraph(runningHeader, null, noHeadings, lineRatio));
+                    section.Headers.Add(hdr);
+                }
+                if (runningFooter is not null)
+                {
+                    var ftr = new HHeaderFooter(HPageType.Both);
+                    ftr.Blocks.Add(TextParagraph(runningFooter, null, noHeadings, lineRatio));
+                    section.Footers.Add(ftr);
+                }
                 document.Sections.Add(section);
             }
             var blocks = section!.Blocks;

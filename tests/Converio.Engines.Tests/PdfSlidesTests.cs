@@ -132,8 +132,8 @@ public class PdfSlidesTests(EngineFixture fx) : IClassFixture<EngineFixture>
         Assert.Equal((7556500, 10693400), (width, height));
         Assert.Equal(["Page 1", "Page 2", "Page 3"], slides.Select(s => s.Name));
         Assert.All(slides, s => Assert.Equal((0, 0, width, height), (s.X, s.Y, s.Width, s.Height)));
-        // 150 dpi (the default): 595 pt = 8.26 in → about 1240 px.
-        Assert.All(slides, s => Assert.InRange(s.PixelWidth, 1238, 1241));
+        // 300 dpi (the default): 595 pt = 8.26 in → about 2479 px.
+        Assert.All(slides, s => Assert.InRange(s.PixelWidth, 2477, 2481));
         Assert.All(slides, s => Assert.Equal(A4Height / A4Width, (double)s.PixelHeight / s.PixelWidth, 2));
         // The page's text is in the speaker notes, so it can be searched and copied.
         for (var i = 0; i < slides.Count; i++)

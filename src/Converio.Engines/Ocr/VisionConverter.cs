@@ -97,34 +97,60 @@ public sealed class VisionConverter : IConverter
         var output = step.Output.Allocate("pdf");
         if (output is null)
             return [];
-        if (step.From == "pdf")
+        try
         {
-            await TesseractConverter.RecognizePdfAsync(step, scratch, output, Runs, (picture, page, token) => Task.Run(() =>
+            if (step.From == "pdf")
             {
-                var path = Path.Combine(scratch, picture);
-                var (width, height) = PixelSize(path);
-                using var writer = new OcrPdfWriter();
-                writer.AddPage(path, Points(width, TesseractConverter.Dpi), Points(height, TesseractConverter.Dpi),
-                    Recognize(recognizer, path, languages, token));
-                writer.Save(Path.Combine(scratch, page + ".pdf"));
-            }, token), progress, cancellationToken);
-        }
-        else
-        {
-            await Task.Run(() =>
-            {
-                using var writer = new OcrPdfWriter();
-                foreach (var page in Pictures(step.InputPath, step.From, scratch))
+                var tesseract = TesseractConverter.Locate();
+                var osdDir = tesseract is null ? null : TesseractConverter.PdfFontFolders(tesseract, Environment.GetEnvironmentVariable("TESSDATA_PREFIX"))
+                    .FirstOrDefault(f => File.Exists(Path.Combine(f, "osd.traineddata")));
+                var hasTesseractFallback = _tesseract.GetStatus().IsAvailable;
+                await TesseractConverter.RecognizePdfAsync(step, scratch, output, Runs, async (picture, page, token) =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    writer.AddPage(page.Path, Points(page.Width, page.Dpi), Points(page.Height, page.Dpi),
-                        Recognize(recognizer, page.Path, languages, cancellationToken));
-                }
-                writer.Save(output);
-            }, cancellationToken);
+                    var path = Path.Combine(scratch, picture);
+                    await OcrImagePreprocessor.PrepareAsync(path, tesseract, osdDir, token);
+                    var (width, height) = PixelSize(path);
+                    using var visionTimeout = hasTesseractFallback ? CancellationTokenSource.CreateLinkedTokenSource(token) : null;
+                    visionTimeout?.CancelAfter(TimeSpan.FromSeconds(15));
+                    IReadOnlyList<OcrLine> lines;
+                    try
+                    {
+                        lines = Recognize(recognizer, path, languages, visionTimeout?.Token ?? token);
+                    }
+                    catch (OperationCanceledException) when (hasTesseractFallback && !token.IsCancellationRequested)
+                    {
+                        throw new InvalidOperationException("Apple Vision timed out; falling back to Tesseract.");
+                    }
+                    using var writer = new OcrPdfWriter();
+                    writer.AddPage(path, Points(width, TesseractConverter.Dpi), Points(height, TesseractConverter.Dpi), lines);
+                    writer.Save(Path.Combine(scratch, page + ".pdf"));
+                }, progress, cancellationToken);
+            }
+            else
+            {
+                await Task.Run(() =>
+                {
+                    using var writer = new OcrPdfWriter();
+                    foreach (var page in Pictures(step.InputPath, step.From, scratch))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        writer.AddPage(page.Path, Points(page.Width, page.Dpi), Points(page.Height, page.Dpi),
+                            Recognize(recognizer, page.Path, languages, cancellationToken));
+                    }
+                    writer.Save(output);
+                }, cancellationToken);
+            }
+            progress?.Report(1);
+            return [output];
         }
-        progress?.Report(1);
-        return [output];
+        catch (InvalidOperationException) when (!cancellationToken.IsCancellationRequested && _tesseract.GetStatus().IsAvailable)
+        {
+            // When Apple Vision fails (e.g. headless macOS / ANE unavailable), fall back cleanly to Tesseract OCR
+            // instead of aborting the user's conversion.
+            if (File.Exists(output))
+                try { File.Delete(output); } catch (IOException) { }
+            return await _tesseract.ConvertAsync(step, progress, cancellationToken);
+        }
     }
 
     /// <summary>

@@ -137,17 +137,19 @@ internal sealed class PictureDeckWriter : IDisposable
     /// like <see cref="AddSlide"/> for a page of <paramref name="width"/> × <paramref name="height"/>, with the text
     /// boxes and pictures of <paramref name="page"/> over it, scaled with the page.
     /// </summary>
-    public void AddEditableSlide(ReadOnlySpan<byte> background, double width, double height, string name, PdfDocumentReader.SlidePage page) =>
-        WriteSlide(background, width, height, name, page, hasNotes: false);
+    public void AddEditableSlide(ReadOnlySpan<byte> background, double width, double height, string name, PdfDocumentReader.SlidePage page, bool isPng = false) =>
+        WriteSlide(background, width, height, name, page, hasNotes: false, isPng: isPng);
 
     /// <summary>Writes a slide and its relationships; returns its number.</summary>
-    private int WriteSlide(ReadOnlySpan<byte> jpeg, double width, double height, string name, PdfDocumentReader.SlidePage? page, bool hasNotes)
+    private int WriteSlide(ReadOnlySpan<byte> imageBytes, double width, double height, string name, PdfDocumentReader.SlidePage? page, bool hasNotes, bool isPng = false)
     {
         var number = _slideHasNotes.Count + 1;
         _slideHasNotes.Add(hasNotes);
 
-        using (var media = _zip.CreateEntry($"ppt/media/image{number}.jpeg", CompressionLevel.NoCompression).Open())
-            media.Write(jpeg);
+        var ext = isPng ? "png" : "jpeg";
+        _png |= isPng;
+        using (var media = _zip.CreateEntry($"ppt/media/image{number}.{ext}", isPng ? CompressionLevel.Optimal : CompressionLevel.NoCompression).Open())
+            media.Write(imageBytes);
 
         var (x, y, cx, cy) = Fit(width, height);
         var slide = new StringBuilder($"<p:sld {Namespaces}><p:cSld>").Append(TreeStart)
@@ -155,7 +157,7 @@ internal sealed class PictureDeckWriter : IDisposable
         List<(string, string, string)> relationships =
         [
             ("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"),
-            ("rId2", "image", $"../media/image{number}.jpeg"),
+            ("rId2", "image", $"../media/image{number}.{ext}"),
         ];
         if (hasNotes)
             relationships.Add(("rId3", "notesSlide", $"../notesSlides/notesSlide{number}.xml"));

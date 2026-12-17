@@ -31,18 +31,18 @@ internal static class PdfCompressor
     /// <summary>A JPEG that keeps its size is encoded again only when that saves at least this share of it.</summary>
     private const double MinimumJpegSaving = 0.1;
 
-    /// <summary>Colours up to which a picture is a graphic (kept lossless) rather than a photo (JPEG).</summary>
-    private const int GraphicColors = 256;
+    /// <summary>Colours up to which a picture is a graphic (kept lossless) rather than a photo (JPEG), covering anti-aliased charts and UI diagrams.</summary>
+    private const int GraphicColors = 512;
 
     /// <summary>The same for gray pictures, which never have more than 256 shades: a gray photo has many of them.</summary>
     private const int GraphicGrays = 32;
 
-    /// <summary>Resolution pictures are scaled down to (dpi) and JPEG quality, per level.</summary>
+    /// <summary>Resolution pictures are scaled down to (dpi) and quality-aware JPEG quality, per level.</summary>
     public static (int Dpi, int Quality) Settings(PdfCompression level) => level switch
     {
-        PdfCompression.Screen => (72, 55),
-        PdfCompression.Print => (300, 85),
-        _ => (150, 65),
+        PdfCompression.Screen => (72, 65),
+        PdfCompression.Print => (300, 92),
+        _ => (150, 78),
     };
 
     /// <summary>Shrinks <paramref name="document"/>; save it afterwards.</summary>
@@ -102,7 +102,10 @@ internal static class PdfCompressor
         var newHeight = downsample ? Math.Clamp((int)Math.Round(height * scale), Math.Min(MinimumSide, height), height) : height;
         downsample = newWidth < width || newHeight < height;
         if (downsample)
+        {
+            pixels.FilterType = FilterType.Lanczos;
             pixels.Resize(new MagickGeometry((uint)newWidth, (uint)newHeight) { IgnoreAspectRatio = true });
+        }
 
         var original = image.Stream.Value.Length;
         // A JPEG that only gets a lower quality is worth it only for a clear saving: it loses detail once more.
@@ -136,6 +139,7 @@ internal static class PdfCompressor
         using var pixels = picture.Image;
         var width = (int)Math.Max(1, Math.Round(pixels.Width * scaleX));
         var height = (int)Math.Max(1, Math.Round(pixels.Height * scaleY));
+        pixels.FilterType = FilterType.Lanczos;
         pixels.Resize(new MagickGeometry((uint)width, (uint)height) { IgnoreAspectRatio = true });
         if (EncodeFlate(pixels, 1) is not { } encoded || encoded.Data.Length >= mask.Stream.Value.Length)
             return;
@@ -299,6 +303,9 @@ internal static class PdfCompressor
     {
         pixels.Strip();
         pixels.Quality = (uint)quality;
+        pixels.Settings.SetDefine(MagickFormat.Jpeg, "optimize-coding", "true");
+        if (components == 3 && quality >= 85)
+            pixels.Settings.SetDefine(MagickFormat.Jpeg, "sampling-factor", "1x1");
         pixels.ColorType = components == 1 ? ColorType.Grayscale : ColorType.TrueColor;
         var data = pixels.ToByteArray(MagickFormat.Jpeg);
         // Exactly what the image dictionary says, or the picture would come out wrong: ImageMagick could write a

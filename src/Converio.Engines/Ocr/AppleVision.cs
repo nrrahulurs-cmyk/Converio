@@ -70,9 +70,18 @@ internal sealed class AppleVision : ITextRecognizer
             var requests = Send(objc_getClass("NSArray"), Sel("arrayWithObject:"), request);
             bool done;
             nint error;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             using (cancellationToken.Register(() => Send(request, Sel("cancel"))))
                 done = Perform(handler, Sel("performRequests:error:"), requests, out error);
             cancellationToken.ThrowIfCancellationRequested();
+            // Only retry on CPU if the GPU/ANE call failed quickly; don't double-wait on a stalled Vision daemon.
+            if (!done && sw.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                SendVoid(request, Sel("setUsesCPUOnly:"), 1);
+                using (cancellationToken.Register(() => Send(request, Sel("cancel"))))
+                    done = Perform(handler, Sel("performRequests:error:"), requests, out error);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             if (!done)
                 throw new InvalidOperationException($"Apple Vision couldn't read the picture. {Describe(error)}".Trim());
             return Lines(Send(request, Sel("results")));

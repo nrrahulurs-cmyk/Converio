@@ -106,11 +106,20 @@ public sealed class PdfSlidesConverter : IConverter
                                 var (slideWidth, slideHeight) = PictureDeckWriter.SlideSize(width, height);
                                 deck = new PictureDeckWriter(output, slideWidth, slideHeight);
                             }
-                            using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, quality);
                             if (slides?[done] is { } slide)
-                                deck.AddEditableSlide(jpeg.AsSpan(), width, height, $"Page {page + 1}", slide);
+                            {
+                                // Editable slide backgrounds hold erased vector shapes, borders and flat themes:
+                                // keep them lossless PNG whenever compact to avoid JPEG ringing around thin vector lines.
+                                using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, quality);
+                                using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+                                var usePng = png is not null && (png.Size <= 450_000 || png.Size <= jpeg.Size * 2.5);
+                                deck.AddEditableSlide((usePng ? png! : jpeg).AsSpan(), width, height, $"Page {page + 1}", slide, isPng: usePng);
+                            }
                             else
+                            {
+                                using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, quality);
                                 deck.AddSlide(jpeg.AsSpan(), width, height, $"Page {page + 1}", notes?[done]);
+                            }
                         }
                         done++;
                         progress?.Report(0.1 + 0.85 * done / pages.Count);
