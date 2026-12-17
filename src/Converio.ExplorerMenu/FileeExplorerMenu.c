@@ -7,6 +7,8 @@
 //  - menu construction (GetTitle/GetState) only reads one tiny local file and shell attributes;
 //  - Invoke starts Filee.exe next to this DLL and returns immediately (no waiting, no network).
 
+#ifdef _WIN32
+
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #define CINTERFACE
@@ -513,3 +515,10 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     }
     return TRUE;
 }
+
+#else
+
+/* Windows-only File Explorer COM shell extension; skipped on non-Windows hosts. */
+typedef int converio_explorer_menu_non_windows_stub;
+
+#endif
