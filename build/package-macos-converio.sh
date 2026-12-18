@@ -80,13 +80,20 @@ rm -rf "$APP_BUNDLE"
 /usr/bin/ditto "$BUNDLE_TMP" "$APP_BUNDLE"
 chmod -R u+w "$APP_BUNDLE/Contents/Resources/java-runtime"
 /usr/bin/xattr -dr com.apple.quarantine "$APP_BUNDLE" 2>/dev/null || true
+SIGN_IDENTITY="${CONVERIO_CODESIGN_IDENTITY:-}"
+if [ -z "$SIGN_IDENTITY" ]; then
+  SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application:|Apple Development:/ {print $2; exit}')"
+fi
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+echo "Code-signing identity: $SIGN_IDENTITY"
+
 find "$APP_BUNDLE/Contents/Resources/java-runtime" -type f \( -name "*.dylib" -o -perm -111 \) -print0 | \
   while IFS= read -r -d '' bin; do
     if file "$bin" | grep -q "Mach-O"; then
-      /usr/bin/codesign --force --sign - "$bin" 2>/dev/null || true
+      /usr/bin/codesign --force --sign "$SIGN_IDENTITY" "$bin" 2>/dev/null || true
     fi
   done
-/usr/bin/codesign --force --deep --sign - --entitlements "$REPO_ROOT/installer/macos/entitlements.plist" "$APP_BUNDLE"
+/usr/bin/codesign --force --deep --sign "$SIGN_IDENTITY" --entitlements "$REPO_ROOT/installer/macos/entitlements.plist" "$APP_BUNDLE"
 /usr/bin/codesign --verify --deep --strict "$APP_BUNDLE"
 
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
