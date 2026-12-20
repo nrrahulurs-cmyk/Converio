@@ -12,9 +12,19 @@ APP_BUNDLE="${CONVERIO_APP_BUNDLE:-/Applications/Converio.app}"
 VERSION="${CONVERIO_VERSION:-2.7.0}"
 RID="${CONVERIO_RID:-osx-arm64}"
 
-export JAVA_HOME="${JAVA_HOME:-/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home}"
-export DOTNET_ROOT="${DOTNET_ROOT:-/opt/homebrew/opt/dotnet@10/libexec}"
-export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/dotnet@10/bin:/opt/homebrew/bin:$PATH"
+if [ -z "${JAVA_HOME:-}" ]; then
+  if JAVA_HOME_21="$(/usr/libexec/java_home -v 21 2>/dev/null)"; then
+    export JAVA_HOME="$JAVA_HOME_21"
+  elif [ -d "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home" ]; then
+    export JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
+  elif [ -d "/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home" ]; then
+    export JAVA_HOME="/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home"
+  fi
+fi
+if [ -z "${DOTNET_ROOT:-}" ] && [ -d "/opt/homebrew/opt/dotnet@10/libexec" ]; then
+  export DOTNET_ROOT="/opt/homebrew/opt/dotnet@10/libexec"
+fi
+export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}/opt/homebrew/opt/dotnet@10/bin:/usr/local/share/dotnet:/opt/homebrew/bin:$PATH"
 
 STAGE="$(mktemp -d /tmp/converio-pkg.XXXXXX)"
 cleanup() { rm -rf "$STAGE"; }

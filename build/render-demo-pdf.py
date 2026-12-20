@@ -1135,7 +1135,7 @@ def build_html() -> str:
   <div class="cover-footer-band">
     <div>
       <div class="cf-label">Workspace &amp; Installed Artifact</div>
-      <div class="cf-value">Repo: <code>/Users/rahulursnr/Converio</code><br/>App: <code>/Applications/Converio.app</code></div>
+      <div class="cf-value">Repo: <code>github.com/nrrahulurs-cmyk/Converio</code><br/>App: <code>/Applications/Converio.app</code></div>
     </div>
     <div>
       <div class="cf-label">Technology Stack</div>
@@ -1650,7 +1650,7 @@ cat /tmp/demo-converio/sample.json</pre>
           </div>
         </div>
         <pre class="cmd-block"><span class="c-cmt"># Run full Java 21 Maven reactor tests live (~3 seconds)</span>
-<span class="c-cmd">mvn</span> -f /Users/rahulursnr/Converio/java/pom.xml test</pre>
+<span class="c-cmd">mvn</span> -f java/pom.xml test</pre>
       </div>
     </div>
 

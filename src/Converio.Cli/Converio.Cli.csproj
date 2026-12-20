@@ -22,6 +22,10 @@
     <ProjectReference Include="..\Converio.Platform.MacOS\Converio.Platform.MacOS.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+
   <!-- Error messages and built-in preset names, in English (the app's translation file). -->
   <ItemGroup>
     <EmbeddedResource Include="..\Converio.App\Assets\i18n\en.json" LogicalName="Filee.Cli.en.json" />

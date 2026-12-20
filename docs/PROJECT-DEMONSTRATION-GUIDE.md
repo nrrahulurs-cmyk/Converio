@@ -1,7 +1,7 @@
 # Converio — End-to-End Project Demonstration Guide
 
 > **A Privacy-First, Offline Java 21 LTS + .NET 10 (C#) Hybrid Desktop File Conversion Suite**  
-> **Repository:** `/Users/rahulursnr/Converio` · **Branch:** `converio-java` · **Installed App:** `/Applications/Converio.app` (`v2.7.0`)  
+> **Repository:** `https://github.com/nrrahulurs-cmyk/Converio` · **Branch:** `converio-java` · **Installed App:** `/Applications/Converio.app` (`v2.7.0`)  
 > **License & Attribution:** MIT License — Derived from upstream [`KnifeLemon/Filee`](https://github.com/KnifeLemon/Filee) with full commit history, `LICENSE`, and `THIRD-PARTY-NOTICES.md` preserved.
 
 ---
@@ -214,7 +214,7 @@ Open these 4 files in your IDE to show clean OOP, DSA, Design Patterns, and Conc
 
 Then run the Maven test suite live (~3 seconds):
 ```bash
-mvn -f /Users/rahulursnr/Converio/java/pom.xml test
+mvn -f java/pom.xml test
 ```
 
 ### Step 4 — Close with Hybrid Architecture & Viva Highlights (1 min)
